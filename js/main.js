@@ -94,6 +94,8 @@ async function boot() {
   layout();
 
   window.__world = world;   // 디버깅용
+  const ver = document.querySelector('meta[name="app-version"]');
+  document.getElementById('ver').textContent = ver ? 'v' + ver.content : '';
   await world.goto(MenuScene, {}, { fade: false });
   const loading = document.getElementById('loading');
   loading.classList.add('done');

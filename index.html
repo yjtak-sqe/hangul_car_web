@@ -2,6 +2,7 @@
 <html lang="ko">
 <head>
 <meta charset="UTF-8">
+<meta name="app-version" content="11281617-07a414a">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -13,11 +14,47 @@
 <link href="https://fonts.googleapis.com/css2?family=Jua&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/style.css">
 <script type="importmap">
-{ "imports": { "pixi.js": "./lib/pixi.min.mjs" } }
+{
+ "imports": {
+  "pixi.js": "./lib/pixi.min.mjs?v=11281617-07a414a",
+  "./js/art.js": "./js/art.js?v=11281617-07a414a",
+  "./js/audio.js": "./js/audio.js?v=11281617-07a414a",
+  "./js/background.js": "./js/background.js?v=11281617-07a414a",
+  "./js/config.js": "./js/config.js?v=11281617-07a414a",
+  "./js/data.js": "./js/data.js?v=11281617-07a414a",
+  "./js/fx.js": "./js/fx.js?v=11281617-07a414a",
+  "./js/lot.js": "./js/lot.js?v=11281617-07a414a",
+  "./js/main.js": "./js/main.js?v=11281617-07a414a",
+  "./js/scenes/game.js": "./js/scenes/game.js?v=11281617-07a414a",
+  "./js/scenes/menu.js": "./js/scenes/menu.js?v=11281617-07a414a",
+  "./js/scenes/scene.js": "./js/scenes/scene.js?v=11281617-07a414a",
+  "./js/strokes.js": "./js/strokes.js?v=11281617-07a414a",
+  "./js/tween.js": "./js/tween.js?v=11281617-07a414a",
+  "./js/ui.js": "./js/ui.js?v=11281617-07a414a",
+  "./js/vehicles.js": "./js/vehicles.js?v=11281617-07a414a"
+ }
+}
 </script>
 </head>
 <body>
 <div id="stage"></div>
+<div id="errlog" hidden></div>
+<div id="ver"></div>
+<script>
+// 오류가 나면 화면에 바로 보이게 (원인 파악용)
+(function () {
+  function show(msg) {
+    var el = document.getElementById('errlog');
+    if (!el) return;
+    el.hidden = false;
+    var line = document.createElement('div');
+    line.textContent = '⚠ ' + msg;
+    el.appendChild(line);
+  }
+  window.addEventListener('error', function (e) { show((e.message || 'error') + (e.filename ? ' @ ' + e.filename.split('/').pop() + ':' + e.lineno : '')); });
+  window.addEventListener('unhandledrejection', function (e) { show('promise: ' + (e.reason && (e.reason.stack || e.reason.message) || e.reason)); });
+})();
+</script>
 
 <div id="wordUI" hidden>
   <div class="word-card">
@@ -42,6 +79,6 @@
   <p>자동차를 준비하고 있어요…</p>
 </div>
 
-<script type="module" src="js/main.js"></script>
+<script type="module" src="js/main.js?v=11281617-07a414a"></script>
 </body>
 </html>
