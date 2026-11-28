@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>음성 만들기 (Supertonic 3) - 자동차 주차 한글</title>
+<script type="importmap">
+{ "imports": { "onnxruntime-web": "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/ort.all.bundle.min.mjs" } }
+</script>
+<script src="vendor/lame.min.js"></script>
+<style>
+body { font: 15px/1.5 system-ui, "Malgun Gothic", sans-serif; margin: 0; background: #0f1838; color: #e8eeff; }
+main { max-width: 880px; margin: 0 auto; padding: 20px; }
+h1 { font-size: 22px; }
+.box { background: #1b2a5a; border-radius: 12px; padding: 14px 16px; margin: 12px 0; }
+button { font: inherit; padding: 8px 16px; border-radius: 8px; border: 0; background: #3e8bff; color: #fff; cursor: pointer; margin: 4px 4px 4px 0; }
+button:disabled { opacity: .5; }
+select, input { font: inherit; padding: 6px; border-radius: 6px; }
+#log { white-space: pre-wrap; font: 12px/1.4 monospace; background: #0a1028; padding: 10px; border-radius: 8px; max-height: 280px; overflow: auto; }
+progress { width: 100%; height: 18px; }
+#samples div { margin: 4px 0; }
+small { color: #9fb2e0; }
+</style>
+</head>
+<body>
+<main>
+  <h1>🎙️ 게임 음성 만들기 <small>Supertonic 3 · 내 컴퓨터에서 실행</small></h1>
+  <div class="box">
+    <div>상태: <b id="status">준비</b> · 실행 방식: <b id="ep">-</b></div>
+    <button id="bLoad">1. 모델 불러오기 (약 400MB, 처음 한 번)</button>
+  </div>
+  <div class="box">
+    <div>목소리 <select id="voice">
+      <option>F1</option><option>F2</option><option>F3</option><option>F4</option><option>F5</option>
+      <option>M1</option><option>M2</option><option>M3</option><option>M4</option><option>M5</option>
+    </select>
+    속도 <input id="speed" type="number" step="0.05" value="0.9" style="width:70px">
+    품질(단계) <input id="steps" type="number" value="8" style="width:60px"></div>
+    <button id="bSample">2. 견본 듣기</button>
+    <div id="samples"></div>
+  </div>
+  <div class="box">
+    <button id="bRun">3. 전체 만들기</button> <button id="bStop">멈추기</button> <button id="bZip">4. 압축 파일 받기</button>
+    <div><progress id="prog" value="0" max="1"></progress> <span id="ptext"></span></div>
+    <small>만든 음성은 이 브라우저에 저장되어, 중간에 닫아도 이어서 만들 수 있어요.</small>
+  </div>
+  <div id="log"></div>
+  <p><small>음성: Supertonic 3 (Supertone Inc., OpenRAIL-M) 으로 합성한 AI 음성입니다.</small></p>
+</main>
+
+<script type="module">
+import * as ort from 'onnxruntime-web';
+import { loadTextToSpeech, loadVoiceStyle } from './supertonic-helper.js';
+import { zipSync } from './vendor/fflate.mjs';
+
+ort.env.wasm.wasmPaths = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/';
+ort.env.wasm.numThreads = Math.min(4, navigator.hardwareConcurrency || 2);
+const HF = 'https://huggingface.co/supertone-oss-archive/supertonic-3/resolve/main';
+
+const $ = id => document.getElementById(id);
+const log = (...a) => { const s = a.join(' '); VM.logs.push(s); $('log').textContent += s + '\n'; $('log').scrollTop = 1e9; console.log(s); };
+const status = s => { $('status').textContent = s; VM.status = s; };
+
+// ── 작은 IndexedDB 저장소 (중간에 끊겨도 이어서) ──
+const DB = {
+  db: null,
+  async open() {
+    if (this.db) return this.db;
+    this.db = await new Promise((res, rej) => {
+      const r = indexedDB.open('voice-maker', 1);
+      r.onupgradeneeded = () => r.result.createObjectStore('clips');
+      r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+    });
+    return this.db;
+  },
+  async tx(mode, fn) {
+    const db = await this.open();
+    return new Promise((res, rej) => { const t = db.transaction('clips', mode); const st = t.objectStore('clips'); const out = fn(st); t.oncomplete = () => res(out && out.result); t.onerror = () => rej(t.error); });
+  },
+  put(k, v) { return this.tx('readwrite', st => st.put(v, k)); },
+  get(k) { return this.tx('readonly', st => st.get(k)); },
+  keys() { return this.tx('readonly', st => st.getAllKeys()); },
+  clear() { return this.tx('readwrite', st => st.clear()); },
+};
+
+// ── 오디오 처리 ──
+function postprocess(wav, sr) {
+  // 앞뒤 무음 자르기 + 22.05kHz 로 낮추기 + 음량 맞추기
+  let a = Float32Array.from(wav);
+  const thr = 0.012;
+  let s = 0, e = a.length - 1;
+  while (s < a.length && Math.abs(a[s]) < thr) s++;
+  while (e > s && Math.abs(a[e]) < thr) e--;
+  s = Math.max(0, s - Math.round(sr * 0.03)); e = Math.min(a.length - 1, e + Math.round(sr * 0.06));
+  a = a.subarray(s, e + 1);
+  let peak = 0; for (const v of a) peak = Math.max(peak, Math.abs(v));
+  const g = peak > 0 ? 0.92 / peak : 1;
+  const ratio = sr / 22050;
+  const n = Math.floor(a.length / ratio);
+  const out = new Int16Array(n);
+  for (let i = 0; i < n; i++) {
+    const i0 = Math.floor(i * ratio), i1 = Math.min(a.length - 1, Math.floor((i + 1) * ratio));
+    let sum = 0, c = 0; for (let k = i0; k <= i1; k++) { sum += a[k]; c++; }
+    out[i] = Math.max(-32767, Math.min(32767, Math.round(sum / c * g * 32767)));
+  }
+  // 짧은 페이드 인/아웃
+  const f = Math.min(220, out.length >> 2);
+  for (let i = 0; i < f; i++) { out[i] = out[i] * i / f; out[out.length - 1 - i] = out[out.length - 1 - i] * i / f; }
+  return out;
+}
+function toMp3(pcm) {
+  const enc = new lamejs.Mp3Encoder(1, 22050, 48);
+  const parts = [];
+  for (let i = 0; i < pcm.length; i += 1152) { const b = enc.encodeBuffer(pcm.subarray(i, i + 1152)); if (b.length) parts.push(b); }
+  const f = enc.flush(); if (f.length) parts.push(f);
+  const len = parts.reduce((s, p) => s + p.length, 0);
+  const out = new Uint8Array(len); let o = 0; for (const p of parts) { out.set(p, o); o += p.length; }
+  return out;
+}
+const b64 = u8 => { let s = ''; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode(...u8.subarray(i, i + 0x8000)); return btoa(s); };
+
+// ── 상태 ──
+const VM = window.VM = {
+  status: '준비', ep: null, logs: [], tts: null, styles: {}, list: null,
+  running: false, stopFlag: false, done: 0, total: 0, startedAt: 0, lastError: null, zipName: null, zipSize: 0,
+
+  async load() {
+    if (this.tts) return { ep: this.ep };
+    status('모델 불러오는 중…');
+    const t0 = performance.now();
+    const tryLoad = async (ep) => loadTextToSpeech(`${HF}/onnx`, { executionProviders: [ep], graphOptimizationLevel: 'all' },
+      (name, i, n) => { status(`모델 불러오는 중 (${i}/${n}) ${name}`); log(`load ${ep} ${i}/${n} ${name}`); });
+    let res = null;
+    if (navigator.gpu) {
+      try { res = await tryLoad('webgpu'); this.ep = 'webgpu'; } catch (e) { log('WebGPU 실패 → WASM:', e.message); }
+    }
+    if (!res) { res = await tryLoad('wasm'); this.ep = 'wasm'; }
+    this.tts = res.textToSpeech;
+    $('ep').textContent = this.ep;
+    status(`모델 준비 완료 (${((performance.now() - t0) / 1000).toFixed(0)}초)`);
+    log('loaded in', ((performance.now() - t0) / 1000).toFixed(1), 's via', this.ep, 'sr', this.tts.sampleRate);
+    return { ep: this.ep, sec: (performance.now() - t0) / 1000 };
+  },
+
+  async style(name) {
+    if (!this.styles[name]) this.styles[name] = await loadVoiceStyle([`${HF}/voice_styles/${name}.json`]);
+    return this.styles[name];
+  },
+
+  async synth(text, lang, voice, steps = 8, speed = 0.9) {
+    const st = await this.style(voice);
+    const { wav } = await this.tts.call(text, lang, st, steps, speed, 0.2);
+    return postprocess(wav, this.tts.sampleRate);
+  },
+
+  /** 견본: [{voice, text, lang}] → mp3 base64 목록 (재생도 함께) */
+  async samples(reqs, { play = false, steps = 8, speed = 0.9 } = {}) {
+    await this.load();
+    const out = [];
+    for (const r of reqs) {
+      const t0 = performance.now();
+      const pcm = await this.synth(r.text, r.lang || 'ko', r.voice, steps, speed);
+      const mp3 = toMp3(pcm);
+      const ms = performance.now() - t0;
+      out.push({ ...r, ms: Math.round(ms), bytes: mp3.length, b64: b64(mp3) });
+      const url = URL.createObjectURL(new Blob([mp3], { type: 'audio/mpeg' }));
+      const d = document.createElement('div');
+      d.innerHTML = `<b>${r.voice}</b> ${r.text} <small>${Math.round(ms)}ms</small> `;
+      const au = document.createElement('audio'); au.controls = true; au.src = url; d.appendChild(au);
+      $('samples').appendChild(d);
+      if (play) { try { await au.play(); await new Promise(res => au.onended = res); } catch {} }
+      log(`sample ${r.voice} "${r.text}" ${Math.round(ms)}ms ${mp3.length}B`);
+    }
+    return out;
+  },
+
+  async getList() {
+    if (!this.list) this.list = (await (await fetch('voice-list.json', { cache: 'no-store' })).json()).items;
+    return this.list;
+  },
+
+  /** 전체 만들기 (백그라운드). 이미 만든 것은 건너뜀 */
+  async run(voice, { steps = 8, speed = 0.9 } = {}) {
+    if (this.running) return 'already';
+    await this.load();
+    const list = await this.getList();
+    const have = new Set(await DB.keys());
+    this.running = true; this.stopFlag = false; this.total = list.length; this.done = have.size; this.startedAt = performance.now();
+    this.voice = voice; this.cfg = { steps, speed };
+    status('만드는 중…');
+    (async () => {
+      let made = 0;
+      for (let i = 0; i < list.length; i++) {
+        if (this.stopFlag) break;
+        const it = list[i];
+        const k = `${it.lang}|${it.key}`;
+        if (have.has(k)) continue;
+        try {
+          const pcm = await this.synth(it.text, it.lang, voice, steps, speed);
+          await DB.put(k, toMp3(pcm));
+          made++; this.done++;
+        } catch (e) { this.lastError = `${k}: ${e.message}`; log('ERR', this.lastError); }
+        if (made % 10 === 0) this._prog();
+      }
+      this._prog();
+      this.running = false;
+      status(this.stopFlag ? '멈춤' : '모두 만들었어요!');
+      log('run finished', this.done, '/', this.total);
+    })();
+    return 'started';
+  },
+
+  _prog() {
+    $('prog').max = this.total; $('prog').value = this.done;
+    const el = (performance.now() - this.startedAt) / 1000;
+    $('ptext').textContent = `${this.done} / ${this.total}  (${el.toFixed(0)}초)`;
+  },
+
+  progress() {
+    return { running: this.running, done: this.done, total: this.total, sec: Math.round((performance.now() - this.startedAt) / 1000), lastError: this.lastError, status: this.status };
+  },
+
+  /** 압축 파일 만들기: voice/index.json + voice/ko/00001.mp3 … */
+  async zip() {
+    const list = await this.getList();
+    const files = {};
+    const index = { version: 1, voice: this.voice || $('voice').value, engine: 'Supertonic 3 (OpenRAIL-M)', ko: {}, en: {} };
+    let n = 0;
+    for (const it of list) {
+      const data = await DB.get(`${it.lang}|${it.key}`);
+      if (!data) continue;
+      n++;
+      const name = `${it.lang}/${String(n).padStart(5, '0')}.mp3`;
+      files[`voice/${name}`] = [data, { level: 0 }];
+      index[it.lang][it.key] = name;
+    }
+    files['voice/index.json'] = new TextEncoder().encode(JSON.stringify(index));
+    const zipped = zipSync(files);
+    this.zipBlob = new Blob([zipped], { type: 'application/zip' });
+    this.zipName = 'hangul_car_voice.zip'; this.zipSize = zipped.length;
+    log('zip', n, 'clips', (zipped.length / 1e6).toFixed(1), 'MB');
+    return { clips: n, mb: +(zipped.length / 1e6).toFixed(1) };
+  },
+
+  download() {
+    if (!this.zipBlob) return 'no zip';
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(this.zipBlob); a.download = this.zipName;
+    document.body.appendChild(a); a.click(); a.remove();
+    return this.zipName;
+  },
+
+  clear() { return DB.clear(); },
+};
+
+$('bLoad').onclick = () => VM.load().catch(e => { status('실패: ' + e.message); log('ERR', e.stack || e.message); });
+$('bSample').onclick = () => VM.samples([{ voice: $('voice').value, text: '기역, 니은, 사랑해! 정말 잘했어요!', lang: 'ko' }], { play: true, steps: +$('steps').value, speed: +$('speed').value });
+$('bRun').onclick = () => VM.run($('voice').value, { steps: +$('steps').value, speed: +$('speed').value });
+$('bStop').onclick = () => { VM.stopFlag = true; };
+$('bZip').onclick = async () => { await VM.zip(); VM.download(); };
+setInterval(() => VM.running && VM._prog(), 1000);
+log('ready. cores', navigator.hardwareConcurrency, 'webgpu', !!navigator.gpu);
+</script>
+</body>
+</html>
