@@ -80,7 +80,7 @@ export function renderPatrolCar3D(opt = {}) {
 
   const black = paintMat(0x16181d);
   const white = paintMat(0xe8ebee, { envMapIntensity: 0.75 });
-  const glass = new THREE.MeshPhysicalMaterial({ color: 0x0a1426, roughness: 0.08, metalness: 0.3, clearcoat: 1, envMapIntensity: 0.55 });
+  const glass = new THREE.MeshPhysicalMaterial({ color: 0x0a1426, roughness: 0.08, metalness: 0.3, clearcoat: 1, envMapIntensity: 0.32 });
   const rubber = new THREE.MeshStandardMaterial({ color: 0x151515, roughness: 0.85 });
   const rim = new THREE.MeshStandardMaterial({ color: 0xc9ced6, roughness: 0.25, metalness: 1 });
   const chrome = new THREE.MeshStandardMaterial({ color: 0xdfe4ea, roughness: 0.12, metalness: 1 });
@@ -136,7 +136,7 @@ export function renderPatrolCar3D(opt = {}) {
   // 앞·뒤 등
   for (const s of [-1, 1]) {
     const hl = new THREE.SphereGeometry(0.16, 24, 12); hl.scale(1.5, 0.35, 0.8);
-    add(hl, headLamp, s * 0.58, 0.86, L / 2 - 0.2).rotation.y = s * 0.3;
+    add(hl, headLamp, s * 0.6, 0.93, L / 2 - 0.24).rotation.y = s * 0.3;
     const tl = slab(roundRect(0.42, 0.1, 0.05), 0.02, 0.04, 4);
     add(tl, tailLamp, s * 0.55, 0.86, -L / 2 + 0.1);
   }
@@ -147,6 +147,16 @@ export function renderPatrolCar3D(opt = {}) {
     add(mir, black, s * (W / 2 + 0.06), 0.98, 0.62);
   }
   add(slab(roundRect(1.6, 0.18, 0.08), 0.02, 0.04, 4), black, 0, 0.92, -L / 2 + 0.22);
+  // 본넷 글씨 (얇은 판에 그림을 붙임)
+  const tc = document.createElement('canvas'); tc.width = 512; tc.height = 128;
+  const tg = tc.getContext('2d');
+  tg.font = 'bold 92px Arial, sans-serif'; tg.textAlign = 'center'; tg.textBaseline = 'middle';
+  tg.fillStyle = '#1a2a5a'; tg.fillText('POLICE', 256, 68);
+  const tex = new THREE.CanvasTexture(tc); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
+  const decal = new THREE.Mesh(new THREE.PlaneGeometry(1.05, 0.26), new THREE.MeshPhysicalMaterial({ map: tex, transparent: true, roughness: 0.3, clearcoat: 1 }));
+  decal.rotation.x = -Math.PI / 2; decal.rotation.z = Math.PI;   // 앞(아래)에서 바로 읽히게
+  decal.position.set(0, 0.845, 1.6);
+  car.add(decal);
   scene.add(car);
 
   // 바닥 그림자 받이 + 빛
