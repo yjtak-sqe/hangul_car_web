@@ -39,7 +39,7 @@ GitHub Pages에서는 바로 브라우저 음성을 쓰며, `?tts=https://주소
 ## 배포할 때
 
 ```bash
-python3 tools/bump_version.py   # 모든 모듈 주소에 ?v=버전 을 붙여 옛 파일 캐시가 섞이지 않게
+python3 tools/bump_version.py   # 버전 1.0 → 1.1, 모든 모듈 주소에 ?v=1.1 을 붙여 옛 파일 캐시가 섞이지 않게
 git add -A && git commit -m "..." && git push
 ```
 
