@@ -130,7 +130,9 @@ const LETTER_SAY = {
 // 2) 짧은 한글 단어는 글자(음절) 파일을 이어서
 // 3) 그래도 없으면 브라우저 음성
 let voiceIndex = null;
-const voiceReady = fetch('voice/index.json').then(r => r.ok ? r.json() : null).then(j => { voiceIndex = j; }).catch(() => {});
+// 음성 파일을 다시 만들면 이름이 같아도 새로 받도록 앱 버전을 붙인다
+const VQ = '?v=' + (document.querySelector('meta[name=app-version]')?.content || '0');
+const voiceReady = fetch('voice/index.json' + VQ).then(r => r.ok ? r.json() : null).then(j => { voiceIndex = j; }).catch(() => {});
 let voiceToken = 0;
 let voiceNodes = [];
 const bufCache = {};      // path → Promise<AudioBuffer>
@@ -138,7 +140,7 @@ const bufCache = {};      // path → Promise<AudioBuffer>
 // 소리 파일을 미리 받아 풀어 둔다 (누르자마자 나오도록). Web Audio 가 없으면 null
 function loadBuf(path) {
   if (!bufCache[path]) {
-    bufCache[path] = fetch('voice/' + path)
+    bufCache[path] = fetch('voice/' + path + VQ)
       .then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })
       .then(ab => {
         const dc = ctx || (loadBuf.dc ||= new (window.OfflineAudioContext || window.webkitOfflineAudioContext)(1, 1, 24000));
@@ -189,7 +191,7 @@ async function speakFile(text, lang) {
     // Web Audio 를 못 쓰면 <audio> 로 차례대로
     for (const p of paths) {
       if (token !== voiceToken) return true;
-      const a = new Audio('voice/' + p);
+      const a = new Audio('voice/' + p + VQ);
       const ok = await new Promise(res => { a.onended = () => res(true); a.onerror = () => res(false); a.play().catch(() => res(false)); });
       if (!ok) return false;
     }
