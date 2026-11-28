@@ -212,12 +212,14 @@ export function renderPatrolCar(o = {}) {
         r = er * 0.85 + base[0] * 0.15; g = eg * 0.85 + base[1] * 0.15; b = eb * 0.85 + base[2] * 0.15;
       } else {
         // 도장: 바탕색 × 빛 + 유광 반사 (클리어코트)
-        const lit = (0.30 + 0.78 * diff) * ao;
+        const lit = (0.22 + 0.95 * diff) * ao;
         const s = Math.pow(ndh, 120) * 1.5 + Math.pow(ndh, 18) * 0.12;
         const refl = 0.10 + fres * 0.55;
         r = base[0] * lit + er * refl + s; g = base[1] * lit + eg * refl + s; b = base[2] * lit + eb * refl + s;
       }
       // 패널 선: 살짝 어둡게
+      // 톤 매핑: 밝은 흰색 차도 굴곡이 보이도록 부드럽게 눌러 준다
+      r = 1 - Math.exp(-r * 1.35); g = 1 - Math.exp(-g * 1.35); b = 1 - Math.exp(-b * 1.35);
       const sm = seams[i] * 0.55;
       r *= 1 - sm; g *= 1 - sm; b *= 1 - sm;
       const a = clamp(Math.max(bodyMask[i], tires[i] * 1.2, mirrors[i] * 1.2, spoiler[i] * 1.2), 0, 1);
