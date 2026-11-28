@@ -27,9 +27,9 @@
 - [x] demolition 해체굴착기 · [x] cattle 소운반차
 
 ## 배치 5: 승용·버스·탈것
-- [ ] superSUV 슈퍼SUV · [ ] boxsuv 각진SUV · [ ] minijeep 꼬마지프 · [ ] bigsuv 대형SUV
-- [ ] kinderbus 유치원버스 · [ ] coach 관광버스 · [ ] motorhome 모터홈 · [ ] kitchentrailer 키친트레일러
-- [ ] heli 헬리콥터 · [ ] jet 비행기 · [ ] patrolship 순시선 · [ ] train 전철 · [ ] locomotive 증기기관차
+- [x] superSUV 슈퍼SUV · [x] boxsuv 각진SUV · [x] minijeep 꼬마지프 · [x] bigsuv 대형SUV
+- [x] kinderbus 유치원버스 · [x] coach 관광버스 · [x] motorhome 모터홈 · [x] kitchentrailer 키친트레일러
+- [x] heli 헬리콥터 · [x] jet 비행기 · [x] patrolship 순시선 · [x] train 전철 · [x] locomotive 증기기관차
 
 ## 마무리
-- [ ] 새 꾸러미 (선물 상자) 추가 · [ ] 새 이름 음성 만들기 · [ ] 도감 확인
+- [x] 새 꾸러미 (선물 상자) 추가 (배치마다 추가, 총 8개) · [ ] 새 이름 음성 만들기 · [ ] 도감 확인
