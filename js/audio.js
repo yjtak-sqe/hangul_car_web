@@ -211,6 +211,9 @@ let voiceGain = null;
 
 export async function speak(rawText) {
   const raw = String(rawText).trim();
+  // 'SUV' 처럼 영어 글자로 된 한국어 이름은 한국어 음성 파일을 먼저 쓴다
+  await voiceReady;
+  if (voiceIndex?.ko?.[raw] && raw.length > 1 && await speakFile(raw, 'ko')) return;
   if (/^[A-Za-z]+$/.test(raw)) {
     if (await speakFile(raw, 'en')) return;
     browserSpeak(raw.length === 1 ? LETTER_SAY[raw.toLowerCase()] : raw.toLowerCase(), 'en');
