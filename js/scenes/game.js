@@ -2,7 +2,7 @@ import { Container, Sprite, Graphics, Rectangle } from 'pixi.js';
 import { Scene } from './scene.js';
 import { DW, DH, state, save } from '../config.js';
 import { THEMES, TEX, bakeToyBox, bakePanel, bakeGift } from '../art.js';
-import { randomVehicles, vehicleInfo, BUNDLES, engineKind, hornKind } from '../vehicles.js';
+import { randomVehicles, vehicleInfo, BUNDLES, engineKind, hornKind, prebake } from '../vehicles.js';
 import { CHAR_GROUPS, LANGS } from '../data.js';
 import { buildLayout, GLYPH_S, roadPoint, roadLength } from '../strokes.js';
 import { bakeParkingLot } from '../lot.js';
@@ -36,17 +36,18 @@ export class GameScene extends Scene {
 
     this.layers = {
       lot: new Container(), slots: new Container(), hint: new Container(), cars: new Container(),
-      box: new Container(), pick: new Container(), ui: new Container(), drag: new Container(), fx: new Container(), top: new Container(),
+      box: new Container(), pick: new Container(), ui: new Container(), smoke: new Container(), drag: new Container(), fx: new Container(), top: new Container(),
     };
     // 주차장 쪽(field)과 장난감 통(box)은 따로 움직일 수 있게 (통을 왼쪽/오른쪽으로 옮기기)
     this.field = new Container();
     this.field.addChild(this.layers.lot, this.layers.slots, this.layers.hint, this.layers.cars);
     this.view.addChild(this.field);
-    ['box', 'pick', 'ui', 'drag', 'fx', 'top'].forEach(k => this.view.addChild(this.layers[k]));
+    ['box', 'pick', 'ui', 'smoke', 'drag', 'fx', 'top'].forEach(k => this.view.addChild(this.layers[k]));
     this.boxSide = state.boxSide === 'left' ? 'left' : 'right';
     const off = this._sideOffsets(this.boxSide);
     this.field.x = off.f;
     this.particles = new Particles(this.app, this.layers.fx);
+    this.smoke = new Particles(this.app, this.layers.smoke);   // 배기가스 (차 아래에)
 
     this._makeLot();
     this._makeBox();
@@ -71,6 +72,7 @@ export class GameScene extends Scene {
     stopBgm();
     engine.stop(true);
     this.particles.destroy();
+    this.smoke.destroy();
   }
 
   // ═══════════════════════ 주차장 ═══════════════════════
@@ -216,6 +218,7 @@ export class GameScene extends Scene {
   _fillBox(theme, delay = 0) {
     state.boxTheme = theme;
     this.stock = randomVehicles(this._stockSize(), theme, 0.05);
+    prebake(this.stock);
     this._updateBoxCount();
     this.boxSlots.forEach((bs, i) => this.wait(delay + i * 70).then(() => this._popInto(bs)));
   }
@@ -618,7 +621,9 @@ export class GameScene extends Scene {
     this._nameTag(info.name, car.rare);
     // '빨간 세단' 처럼 색깔과 이름을 말한 뒤 빵빵 (긴급차는 삐뽀삐뽀)
     speakThen(info.name, () => { if (!this.dead) horn(hornKind(car.type)); });
-    engine.start(engineKind(car.type));     // 옮기는 동안 부릉부릉
+    this.held.kind = engineKind(car.type);
+    this.held.smokeT = 0;
+    engine.start(this.held.kind);     // 옮기는 동안 부릉부릉
     this.held.lx = car.x; this.held.ly = car.y;
     const len0 = car.len;
     const o = { k: 0 };
@@ -772,6 +777,20 @@ export class GameScene extends Scene {
     const sp = Math.hypot(car.x - h.lx, car.y - h.ly) / Math.max(dt, 0.001);
     h.lx = car.x; h.ly = car.y;
     engine.setSpeed(sp / 1400);
+    // 배기가스: 차 꽁무니에서 뿜뿜 (전기차·헬기는 없음, 비행기는 하얀 구름)
+    if (h.kind !== 'ev' && h.kind !== 'heli') {
+      h.smokeT += dt * (h.kind === 'jet' ? 30 : 5 + Math.min(22, sp / 45));
+      const th = car.rotation, fx = -Math.sin(th), fy = Math.cos(th);   // 차 앞 방향
+      const half = car.len * car.size * 0.5;
+      while (h.smokeT >= 1) {
+        h.smokeT -= 1;
+        const big = h.kind === 'big', jet = h.kind === 'jet';
+        this.smoke.puff(car.x - fx * half * 0.95, car.y - fy * half * 0.95, -fx * 50, -fy * 50, {
+          tint: jet ? 0xffffff : big ? 0x6f747c : 0xa4aab2, size: jet ? 0.3 : big ? 0.3 : 0.2,
+          alpha: jet ? 0.55 : big ? 0.5 : 0.4, life: jet ? 1.1 : 0.75,
+        });
+      }
+    }
     const t = this._findTarget(h.px - this.field.x, h.py - this.field.y);
     const goal = t ? t.angle : car.angle;
     car.angle += angDiff(car.angle, goal) * Math.min(1, dt * 14);

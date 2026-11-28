@@ -369,6 +369,9 @@ export const engine = {
     if (!eng || !ctx) return;
     v = Math.max(0, Math.min(1, v));
     eng.rpm += (v - eng.rpm) * 0.15;
+    const now = performance.now();
+    if (now - (eng.last || 0) < 66) return;
+    eng.last = now;
     const r = eng.rpm, t = ctx.currentTime, P = eng.P;
     const k = 1 + r * 1.3;
     if (!P.noise) eng.nodes.slice(0, 3).forEach((o, i) => o.frequency.setTargetAtTime(P.f * [1, 2.01, 0.5][i] * k, t, 0.05));

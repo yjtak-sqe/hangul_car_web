@@ -5,7 +5,7 @@ import { Texture, CanvasSource } from 'pixi.js';
 
 export const VEH_LEN = 140;
 const M = 12;          // 그림자 여백
-const RESV = 3;
+const RESV = 2;   // 3이면 차 한 대 텍스처가 2배 넘게 커져 휴대폰에서 끊김
 /** 그림체: 1 = 예전, 2 = 입체감 강화 (기본) */
 let STYLE = 2;
 
@@ -3002,4 +3002,20 @@ export function hornKind(id) {
   if (k === 'big') return 'big';
   if (k === 'moto' || k === 'ev' || (T[type].size ?? 1) < 0.86) return 'small';
   return 'car';
+}
+
+/** 쉬는 틈에 한 대씩 미리 구워 두기 (선물 상자를 열 때 한꺼번에 굽느라 끊기지 않게) */
+const bakeQueue = [];
+let baking = false;
+export function prebake(ids) {
+  for (const id of ids) if (!TEXCACHE.has(id) && !bakeQueue.includes(id)) bakeQueue.push(id);
+  if (baking) return;
+  baking = true;
+  const step = (dl) => {
+    let n = 0;
+    while (bakeQueue.length && (dl ? dl.timeRemaining() > 4 : n < 2)) { vehicleTexture(bakeQueue.shift()); n++; }
+    if (bakeQueue.length) schedule(); else baking = false;
+  };
+  const schedule = () => (window.requestIdleCallback ? requestIdleCallback(step, { timeout: 120 }) : setTimeout(() => step(null), 16));
+  schedule();
 }

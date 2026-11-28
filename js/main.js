@@ -21,7 +21,7 @@ async function ensureFont(text) {
 async function boot() {
   const app = new Application();
   await app.init({
-    resizeTo: window, antialias: true, autoDensity: true, resolution: RES,
+    resizeTo: window, antialias: RES < 2, autoDensity: true, resolution: RES,   // 고해상도 화면은 계단 현상이 안 보여서 끔 (GPU 부담 큼)
     background: '#0a0a20', preference: 'webgl', powerPreference: 'high-performance',
   });
   document.getElementById('stage').appendChild(app.canvas);

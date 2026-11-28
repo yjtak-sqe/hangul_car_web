@@ -11,13 +11,17 @@ export class Particles {
     this.view = new Container();
     parent.addChild(this.view);
     this.list = [];
+    this.pool = [];          // 다 쓴 스프라이트를 버리지 않고 다시 씀 (끊김 줄이기)
+    this.max = 420;          // 한꺼번에 너무 많아지지 않게
     this._fn = (t) => this.update(t.deltaMS / 1000);
     app.ticker.add(this._fn);
   }
 
   emit(tex, x, y, o = {}) {
-    const s = new Sprite(tex);
-    s.anchor.set(0.5);
+    if (this.list.length >= this.max) return null;
+    let s = this.pool.pop();
+    if (s && !s.destroyed) { s.texture = tex; s.visible = true; s.blendMode = 'normal'; }
+    else { s = new Sprite(tex); s.anchor.set(0.5); this.view.addChild(s); }
     s.position.set(x, y);
     s.tint = o.tint ?? 0xffffff;
     s.alpha = o.alpha ?? 1;
@@ -25,7 +29,6 @@ export class Particles {
     const sc = o.scale ?? 1;
     s.scale.set(sc);
     s.rotation = o.rot ?? rand(0, Math.PI * 2);
-    this.view.addChild(s);
     this.list.push({
       s, vx: o.vx ?? 0, vy: o.vy ?? 0, ax: o.ax ?? 0, ay: o.ay ?? 0,
       drag: o.drag ?? 0, spin: o.spin ?? 0, life: o.life ?? 1, age: 0,
@@ -48,6 +51,15 @@ export class Particles {
     }
   }
 
+  /** 배기가스 한 모금: 뒤로 퍼지며 커지고 옅어짐 */
+  puff(x, y, vx, vy, { tint = 0x9aa0a8, size = 0.22, alpha = 0.42, life = 0.75 } = {}) {
+    this.emit(TEX.glow, x, y, {
+      vx: vx + rand(-14, 14), vy: vy + rand(-14, 14), drag: 2.4, ay: -18,
+      life: life * rand(0.8, 1.2), scale: size * rand(0.7, 1.1), scaleTo: size * 2.6,
+      tint, alpha, fade: 0.9, rot: 0,
+    });
+  }
+
   /** 꽃가루(색종이) 비 */
   confetti(w, { n = 120, fromY = -30 } = {}) {
     const colors = [0xff5c8a, 0xffd23f, 0x3ec7ff, 0x7cf07c, 0xb28cff, 0xff9f43, 0xffffff];
@@ -67,7 +79,7 @@ export class Particles {
     for (const p of this.list) {
       p.age += dt;
       const k = p.age / p.life;
-      if (k >= 1 || p.s.destroyed) { if (!p.s.destroyed) p.s.destroy(); continue; }
+      if (k >= 1 || p.s.destroyed) { if (!p.s.destroyed) { p.s.visible = false; this.pool.push(p.s); } continue; }
       p.vx += p.ax * dt; p.vy += p.ay * dt;
       if (p.drag) { const f = Math.exp(-p.drag * dt); p.vx *= f; p.vy *= f; }
       p.s.x += p.vx * dt + (p.wobble ? Math.sin(p.age * 3 + p.ph) * p.wobble * dt : 0);
