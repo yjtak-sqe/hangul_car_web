@@ -100,7 +100,7 @@ export function renderPatrolCar(o = {}) {
   const hoodBulge = layer(w, h, S, pad, g => { rr(g, W / 2 - 11, 86, 22, 40, 10); g.fill(); }, 7);
   const cab0 = 28, cab1 = 86;                       // 그린하우스 (뒤 → 앞)
   const cabin = layer(w, h, S, pad, g => { cabinPath(g, W, cab0, cab1, 8, 4); g.fill(); }, 7);
-  const roof = layer(w, h, S, pad, g => { rr(g, 12, cab0 + 12, W - 24, cab1 - cab0 - 30, 9); g.fill(); }, 3);
+  const roof = layer(w, h, S, pad, g => { rr(g, 12, cab0 + 12, W - 24, cab1 - cab0 - 30, 9); g.fill(); }, 5);
   const spoiler = layer(w, h, S, pad, g => { rr(g, 5, 6, W - 10, 6, 3); g.fill(); }, 1);
   const lightbar = layer(w, h, S, pad, g => { rr(g, 14, 52, W - 28, 7, 3); g.fill(); }, 0.8);
   const mirrors = layer(w, h, S, pad, g => { for (const x of [-3, W + 3]) { g.beginPath(); g.ellipse(x, cab1 - 6, 4, 2.6, 0, 0, Math.PI * 2); g.fill(); } }, 0.8);
@@ -109,7 +109,7 @@ export function renderPatrolCar(o = {}) {
   const H = new Float32Array(n);
   for (let i = 0; i < n; i++) {
     const b = Math.sqrt(body[i]) * 0.42 + fender[i] * 0.08 + hoodBulge[i] * 0.04 * bodyMask[i];
-    const c = cabin[i] * 0.30 + roof[i] * 0.06;
+    const c = cabin[i] * 0.30 + roof[i] * 0.10;
     let v = b + c * bodyMask[i] + spoiler[i] * 0.12 + lightbar[i] * 0.07 + mirrors[i] * 0.34;
     v = Math.max(v, tires[i] * 0.22);
     H[i] = v;
@@ -200,7 +200,7 @@ export function renderPatrolCar(o = {}) {
       let r, g, b;
       if (mat === GLASS) {
         const s = Math.pow(ndh, 90) * 1.6;
-        const gl = 0.10 + fres * 0.9;
+        const gl = 0.24 + fres * 0.9;
         r = base[0] + er * gl + s; g = base[1] + eg * gl + s; b = base[2] + eb * gl * 1.08 + s;
       } else if (mat === RUBBER) {
         const lit = 0.25 + 0.6 * diff;
