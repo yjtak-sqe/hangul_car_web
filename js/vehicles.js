@@ -1856,8 +1856,10 @@ T.fries = {
     }
     rr(g, cx - 20, cy - 20, 40, 42, 6); const pg = g.createLinearGradient(cx - 20, 0, cx + 20, 0);
     pg.addColorStop(0, '#a51717'); pg.addColorStop(0.4, '#ef3b3b'); pg.addColorStop(1, '#a51717'); g.fillStyle = pg; g.fill();
+    // 웃는 얼굴 (상표 대신)
     circle(g, cx, cy + 2, 9); g.fillStyle = '#ffd23f'; g.fill();
-    text(g, 'M', cx, cy + 2.5, 11, '#d62828');
+    circle(g, cx - 3, cy, 1.3); g.fillStyle = '#7a3a00'; g.fill(); circle(g, cx + 3, cy, 1.3); g.fill();
+    g.beginPath(); g.arc(cx, cy + 2.5, 4, 0.2, Math.PI - 0.2); g.strokeStyle = '#7a3a00'; g.lineWidth = 1.2; g.stroke();
   },
 };
 T.aquarium = {
