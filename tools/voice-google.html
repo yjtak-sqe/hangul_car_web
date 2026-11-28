@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>음성 만들기 (Google) - 자동차 주차 한글</title>
+<style>
+body { font: 15px/1.5 system-ui, "Malgun Gothic", sans-serif; margin: 0; background: #0f1838; color: #e8eeff; }
+main { max-width: 880px; margin: 0 auto; padding: 20px; }
+h1 { font-size: 22px; }
+.box { background: #1b2a5a; border-radius: 12px; padding: 14px 16px; margin: 12px 0; }
+button { font: inherit; padding: 8px 16px; border-radius: 8px; border: 0; background: #3e8bff; color: #fff; cursor: pointer; margin: 4px 4px 4px 0; }
+select, input { font: inherit; padding: 6px; border-radius: 6px; }
+#log { white-space: pre-wrap; font: 12px/1.4 monospace; background: #0a1028; padding: 10px; border-radius: 8px; max-height: 240px; overflow: auto; }
+progress { width: 100%; height: 18px; }
+#samples div { margin: 4px 0; }
+small { color: #9fb2e0; }
+</style>
+</head>
+<body>
+<main>
+  <h1>🎙️ 게임 음성 만들기 <small>Google Cloud Text-to-Speech</small></h1>
+  <div class="box">
+    API 키 <input id="key" type="password" style="width:420px" placeholder="여기에 직접 붙여 넣으세요" autocomplete="off">
+    <button id="bKey">저장</button>
+    <div><small>키는 이 브라우저에만 저장되고 어디에도 보내지 않아요 (Google 음성 요청에만 써요).</small></div>
+  </div>
+  <div class="box">
+    목소리 <select id="voice"></select>
+    속도 <input id="speed" type="number" step="0.05" value="0.9" style="width:70px">
+    <button id="bSample">견본 듣기</button> <button id="bAll">여러 목소리 비교</button>
+    <div id="samples"></div>
+  </div>
+  <div class="box">
+    <button id="bRun">전체 만들기</button> <button id="bStop">멈추기</button> <button id="bZip">압축 파일 받기</button>
+    <div><progress id="prog" value="0" max="1"></progress> <span id="ptext"></span></div>
+    <small>만든 음성은 이 브라우저에 저장되어, 중간에 닫아도 이어서 만들 수 있어요.</small>
+  </div>
+  <div id="log"></div>
+</main>
+
+<script type="module">
+import { zipSync } from './vendor/fflate.mjs';
+
+const VOICES = ['Kore', 'Aoede', 'Leda', 'Zephyr', 'Callirrhoe', 'Despina', 'Puck', 'Charon', 'Fenrir', 'Orus'];
+const LETTER_SAY = { A: 'ay', B: 'bee', C: 'see', D: 'dee', E: 'ee', F: 'ef', G: 'jee', H: 'aitch', I: 'eye', J: 'jay', K: 'kay', L: 'el', M: 'em', N: 'en', O: 'oh', P: 'pee', Q: 'cue', R: 'ar', S: 'ess', T: 'tee', U: 'you', V: 'vee', W: 'double you', X: 'ex', Y: 'why', Z: 'zee' };
+const $ = id => document.getElementById(id);
+for (const v of VOICES) { const o = document.createElement('option'); o.value = v; o.textContent = v; $('voice').appendChild(o); }
+const log = s => { VM.logs.push(s); $('log').textContent += s + '\n'; $('log').scrollTop = 1e9; };
+
+const DB = {
+  db: null,
+  async open() {
+    if (!this.db) this.db = await new Promise((res, rej) => {
+      const r = indexedDB.open('voice-google', 1);
+      r.onupgradeneeded = () => r.result.createObjectStore('clips');
+      r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+    });
+    return this.db;
+  },
+  async tx(mode, fn) {
+    const db = await this.open();
+    return new Promise((res, rej) => { const t = db.transaction('clips', mode); const out = fn(t.objectStore('clips')); t.oncomplete = () => res(out && out.result); t.onerror = () => rej(t.error); });
+  },
+  put(k, v) { return this.tx('readwrite', s => s.put(v, k)); },
+  get(k) { return this.tx('readonly', s => s.get(k)); },
+  keys() { return this.tx('readonly', s => s.getAllKeys()); },
+  clear() { return this.tx('readwrite', s => s.clear()); },
+};
+
+const VM = window.VM = {
+  logs: [], list: null, running: false, stopFlag: false, done: 0, total: 0, errors: 0, lastError: null, startedAt: 0,
+  key() { try { return localStorage.getItem('gttsKey') || ''; } catch { return ''; } },
+  hasKey() { return !!this.key(); },
+
+  async tts(text, lang, voice, speed) {
+    const name = `${lang === 'en' ? 'en-US' : 'ko-KR'}-Chirp3-HD-${voice}`;
+    const body = {
+      input: { text },
+      voice: { languageCode: lang === 'en' ? 'en-US' : 'ko-KR', name },
+      audioConfig: { audioEncoding: 'MP3', speakingRate: speed, sampleRateHertz: 24000 },
+    };
+    for (let attempt = 0; attempt < 4; attempt++) {
+      const r = await fetch('https://texttospeech.googleapis.com/v1/text:synthesize?key=' + encodeURIComponent(this.key()), {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+      });
+      if (r.ok) {
+        const j = await r.json();
+        const bin = atob(j.audioContent); const u8 = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+        return u8;
+      }
+      const msg = (await r.text()).slice(0, 300);
+      if (r.status === 429 || r.status >= 500) { await new Promise(res => setTimeout(res, 1500 * (attempt + 1))); continue; }
+      throw new Error(`HTTP ${r.status}: ${msg}`);
+    }
+    throw new Error('여러 번 다시 해도 실패');
+  },
+
+  async samples(reqs, speed = 0.9) {
+    const out = [];
+    for (const r of reqs) {
+      try {
+        const mp3 = await this.tts(r.text, r.lang || 'ko', r.voice, speed);
+        const d = document.createElement('div');
+        d.innerHTML = `<b>${r.voice}</b> ${r.text} `;
+        const au = document.createElement('audio'); au.controls = true; au.src = URL.createObjectURL(new Blob([mp3], { type: 'audio/mpeg' }));
+        d.appendChild(au); $('samples').appendChild(d);
+        out.push({ ...r, bytes: mp3.length });
+      } catch (e) { log('ERR ' + e.message); out.push({ ...r, err: e.message }); }
+    }
+    return out;
+  },
+
+  async getList() {
+    if (!this.list) this.list = (await (await fetch('voice-list.json', { cache: 'no-store' })).json()).items;
+    return this.list;
+  },
+
+  async run(voice, speed = 0.9) {
+    if (this.running) return 'already';
+    const list = await this.getList();
+    const have = new Set(await DB.keys());
+    Object.assign(this, { running: true, stopFlag: false, total: list.length, done: have.size, errors: 0, startedAt: performance.now(), voice, speed });
+    (async () => {
+      const todo = list.filter(it => !have.has(`${it.lang}|${it.key}`));
+      let idx = 0;
+      const worker = async () => {
+        while (!this.stopFlag && idx < todo.length) {
+          const it = todo[idx++];
+          const text = it.lang === 'en' && LETTER_SAY[it.key] ? LETTER_SAY[it.key] : it.text;
+          try { await DB.put(`${it.lang}|${it.key}`, await this.tts(text, it.lang, voice, speed)); this.done++; }
+          catch (e) { this.errors++; this.lastError = `${it.key}: ${e.message}`; log('ERR ' + this.lastError); if (/HTTP 40[03]/.test(e.message)) this.stopFlag = true; }
+        }
+      };
+      await Promise.all([worker(), worker(), worker(), worker()]);
+      this.running = false; this._prog();
+      log(`끝: ${this.done} / ${this.total}, 오류 ${this.errors}`);
+    })();
+    return 'started';
+  },
+  _prog() {
+    $('prog').max = this.total; $('prog').value = this.done;
+    $('ptext').textContent = `${this.done} / ${this.total} (${((performance.now() - this.startedAt) / 1000).toFixed(0)}초)`;
+  },
+  progress() { return { running: this.running, done: this.done, total: this.total, errors: this.errors, lastError: this.lastError, sec: Math.round((performance.now() - this.startedAt) / 1000) }; },
+
+  async zip() {
+    const list = await this.getList();
+    const files = {}, index = { version: 1, engine: 'Google Cloud Text-to-Speech (Chirp 3 HD)', voice: this.voice || $('voice').value, ko: {}, en: {} };
+    let n = 0;
+    for (const it of list) {
+      const data = await DB.get(`${it.lang}|${it.key}`);
+      if (!data) continue;
+      const name = `${it.lang}/${String(++n).padStart(5, '0')}.mp3`;
+      files['voice/' + name] = [data, { level: 0 }];
+      index[it.lang][it.key] = name;
+    }
+    files['voice/index.json'] = new TextEncoder().encode(JSON.stringify(index));
+    const z = zipSync(files);
+    this.zipBlob = new Blob([z], { type: 'application/zip' });
+    return { clips: n, mb: +(z.length / 1e6).toFixed(1) };
+  },
+  download() {
+    const a = document.createElement('a'); a.href = URL.createObjectURL(this.zipBlob); a.download = 'hangul_car_voice.zip';
+    document.body.appendChild(a); a.click(); a.remove(); return 'hangul_car_voice.zip';
+  },
+  clear() { return DB.clear(); },
+};
+
+$('key').value = VM.key() ? '••••••••(저장됨)' : '';
+$('bKey').onclick = () => { const v = $('key').value.trim(); if (v && !v.startsWith('•')) { localStorage.setItem('gttsKey', v); $('key').value = '••••••••(저장됨)'; log('키 저장됨'); } };
+$('bSample').onclick = () => VM.samples([{ voice: $('voice').value, text: '기역', lang: 'ko' }, { voice: $('voice').value, text: '자동차', lang: 'ko' }, { voice: $('voice').value, text: '완성! 정말 잘했어요!', lang: 'ko' }], +$('speed').value);
+$('bAll').onclick = () => VM.samples(VOICES.map(v => ({ voice: v, text: '기역, 자동차! 정말 잘했어요!', lang: 'ko' })), +$('speed').value);
+$('bRun').onclick = () => VM.run($('voice').value, +$('speed').value);
+$('bStop').onclick = () => { VM.stopFlag = true; };
+$('bZip').onclick = async () => { await VM.zip(); VM.download(); };
+setInterval(() => VM.running && VM._prog(), 1000);
+log('준비됨. 키 ' + (VM.hasKey() ? '있음' : '없음'));
+</script>
+</body>
+</html>
