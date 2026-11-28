@@ -1,8 +1,9 @@
 import { Container, Sprite, Graphics } from 'pixi.js';
 import { Scene } from './scene.js';
 import { DW, DH, state } from '../config.js';
-import { THEMES, TEX, CAR_IDS, bakeLotRect, bakeLotRing, bakeToyBox, bakePanel } from '../art.js';
-import { CHAR_GROUPS, getCharDef, slotCells } from '../data.js';
+import { THEMES, TEX, CAR_IDS, bakeToyBox, bakePanel } from '../art.js';
+import { CHAR_GROUPS } from '../data.js';
+import { buildLayout, GLYPH_S } from '../strokes.js';
 import { Ease } from '../tween.js';
 import { Button, BTN, label, speakerIcon, checkIcon, glowSprite } from '../ui.js';
 import { CarView, Particles } from '../fx.js';
@@ -10,10 +11,8 @@ import { playBgm, stopBgm, speak, sfx, unlockAudio } from '../audio.js';
 import { MenuScene } from './menu.js';
 
 // 배치 영역 (설계 좌표)
-const LOT = { x: 24, y: 100, w: 1000, h: 688 };
+const LOT = { x: 24, y: 96, w: 1000, h: 696 };
 const BOX = { x: 1052, y: 104, w: 206, h: 676 };
-const LABEL_H = 92;
-const CS_MAX = 118;
 
 const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const dist = (ax, ay, bx, by) => Math.hypot(ax - bx, ay - by);
@@ -65,100 +64,71 @@ export class GameScene extends Scene {
   }
 
   // ═══════════════════════ 주차장 ═══════════════════════
-  _def() {
-    if (this.wordMode && state.wordDefs && state.wordDefs[state.wordIdx]) return state.wordDefs[state.wordIdx];
-    return getCharDef(this.ch);
-  }
-
   _makeLot() {
-    const def = this._def();
-    if (def.type === 'circle') this._circleLot(def);
-    else if (def.type === 'strokes') this._gridLot(def, true);
-    else this._gridLot(def, false);
+    const lay = buildLayout(this.ch, GLYPH_S);
+    const { bounds: b, d } = lay;
+    const pad = d * 0.78;
+    const gw = b.x1 - b.x0, gh = b.y1 - b.y0;
+    const cx = LOT.x + LOT.w / 2 + 40, cy = LOT.y + LOT.h / 2;
+    const ox = cx - (b.x0 + gw / 2), oy = cy - (b.y0 + gh / 2);
+    const night = this.night;
+
+    // 글자 크기에 딱 맞는 유리판(광장)
+    const pw = Math.round(gw + pad * 2), ph = Math.round(gh + pad * 2);
+    const plaza = new Sprite(bakePanel(pw, ph, night
+      ? { r: 36, top: 'rgba(40,60,120,0.5)', bottom: 'rgba(15,25,60,0.55)', border: 'rgba(160,190,255,0.5)', borderW: 3, shadow: 0.35, shadowY: 12, blur: 24, gloss: 0.12 }
+      : { r: 36, top: 'rgba(255,255,255,0.32)', bottom: 'rgba(255,255,255,0.14)', border: 'rgba(255,255,255,0.75)', borderW: 3, shadow: 0.25, shadowY: 12, blur: 24, gloss: 0.25 }).tex);
+    plaza.anchor.set(0.5);
+    plaza.position.set(cx, cy);
+    this.layers.lot.addChild(plaza);
+
+    // 획 모양 도로: 그림자 → 연석 → 아스팔트 → 가운데 점선
+    const trace = (g, dx = 0, dy = 0) => {
+      for (const r of lay.roads) {
+        r.pts.forEach(([x, y], i) => (i ? g.lineTo(ox + x + dx, oy + y + dy) : g.moveTo(ox + x + dx, oy + y + dy)));
+        if (r.closed) g.closePath();
+      }
+      return g;
+    };
+    const roadW = d * 0.86;
+    const shadow = trace(new Graphics(), 4, 9).stroke({ width: roadW + 14, color: 0x000000, alpha: 0.28, cap: 'round', join: 'round' });
+    const curb = trace(new Graphics()).stroke({ width: roadW + 12, color: night ? 0x6a7184 : 0xdfe3ea, cap: 'round', join: 'round' });
+    const asphalt = trace(new Graphics()).stroke({ width: roadW, color: 0x3b3e45, cap: 'round', join: 'round' });
+    const shine = trace(new Graphics(), 0, -roadW * 0.18).stroke({ width: roadW * 0.3, color: 0xffffff, alpha: 0.05, cap: 'round', join: 'round' });
+    this.layers.lot.addChild(shadow, curb, asphalt, shine);
+
+    lay.slots.forEach(sl => this.slots.push({ x: ox + sl.x, y: oy + sl.y, angle: sl.angle, cs: sl.cs }));
+    this.cs = d;
     this.total = this.slots.length;
-    this.slots.forEach((s, i) => { s.i = i; this._drawSlot(s); });
+    this.slots.forEach((sl, i) => { sl.i = i; this._drawSlot(sl); });
+    this._label(cx - pw / 2 - 86, cy);
     this._makeHints();
-  }
-
-  _gridLot(def, strokes) {
-    // 1) 칸 위치를 '칸 단위' 좌표(r, c)로 먼저 계산
-    const cells = slotCells(def, strokes);
-    // 2) 실제 칸들이 차지하는 범위로 주차장 크기 결정 (대각선 끝이 밖으로 나가지 않게)
-    const minR = Math.min(...cells.map(s => s.r)), maxR = Math.max(...cells.map(s => s.r));
-    const minC = Math.min(...cells.map(s => s.c)), maxC = Math.max(...cells.map(s => s.c));
-    const rows = maxR - minR + 1, cols = maxC - minC + 1;
-    const pad = 22;
-    const cs = Math.min(CS_MAX,
-      Math.floor((LOT.w - pad * 2) / cols),
-      Math.floor((LOT.h - LABEL_H - pad * 2) / rows));
-    const lotW = Math.round(cols * cs + pad * 2), lotH = Math.round(rows * cs + pad * 2);
-    const top = LOT.y + (LOT.h - LABEL_H - lotH) / 2 + LABEL_H;
-    const left = LOT.x + (LOT.w - lotW) / 2;
-    const ox = left + pad - minC * cs, oy = top + pad - minR * cs;
-
-    const { tex, m } = bakeLotRect(lotW, lotH, this.theme);
-    const lot = new Sprite(tex); lot.position.set(left - m, top - m);
-    this.layers.lot.addChild(lot);
-    this._ghost(left + lotW / 2, top + lotH / 2, Math.min(lotW, lotH) * 0.86);
-    this._label(left + lotW / 2, top - 46);
-    this.cs = cs;
-    cells.forEach(s => {
-      this.slots.push({ x: ox + s.c * cs + cs / 2, y: oy + s.r * cs + cs / 2, angle: s.angle, cs, diag: s.diag });
-    });
-  }
-
-  _circleLot({ count }) {
-    const k = count * 0.94 / (2 * Math.PI);
-    const cs = Math.min(CS_MAX, Math.floor((LOT.h - LABEL_H - 20) / (2 * (k + 0.58))));
-    const R = Math.round(count * cs * 0.94 / (2 * Math.PI));
-    const outer = R + cs * 0.58, inner = R - cs * 0.58;
-    const cx = LOT.x + LOT.w / 2;
-    const cy = LOT.y + LABEL_H + (LOT.h - LABEL_H) / 2;
-    const { tex, m } = bakeLotRing(outer, inner, this.theme);
-    const lot = new Sprite(tex); lot.anchor.set(0.5); lot.position.set(cx, cy);
-    this.layers.lot.addChild(lot);
-    this._label(cx, cy - outer - 46);
-    this.cs = cs;
-    for (let i = 0; i < count; i++) {
-      const th = -Math.PI / 2 + (i / count) * 2 * Math.PI;
-      const thn = -Math.PI / 2 + ((i + 1) / count) * 2 * Math.PI;
-      const dx = Math.cos(thn) - Math.cos(th), dy = Math.sin(thn) - Math.sin(th);
-      const angle = Math.round((Math.atan2(dx, -dy) * 180 / Math.PI + 360) % 360);
-      this.slots.push({ x: cx + R * Math.cos(th), y: cy + R * Math.sin(th), angle, cs, diag: false, arc: true });
-    }
-  }
-
-  _ghost(x, y, size) {
-    const t = label(this.ch, Math.round(size), 0xffffff, { shadow: false });
-    t.position.set(x, y);
-    t.alpha = 0.075;
-    this.layers.lot.addChild(t);
-    this.ghost = t;
   }
 
   _label(x, y) {
     const c = new Container();
-    c.position.set(x, y);
+    c.position.set(Math.max(LOT.x + 70, x), y);
     const glow = glowSprite(0xffd23f, 1.6, 0.35);
+    glow.y = -40;
     c.addChild(glow);
-    const t = label(this.ch, 74, 0xffd23f, { stroke: 0x3a2400, strokeW: 10, shadow: true, shadowA: 0.5, shadowD: 5 });
+    const t = label(this.ch, 84, 0xffd23f, { stroke: 0x3a2400, strokeW: 11, shadow: true, shadowA: 0.5, shadowD: 5 });
+    t.y = -40;
     c.addChild(t);
     const btn = new Button(this.world.tweens, {
-      w: 64, h: 64, colors: BTN.orange, icon: speakerIcon(30), onTap: () => {
+      w: 70, h: 70, colors: BTN.orange, icon: speakerIcon(32), onTap: () => {
         speak(this.ch);
         this.tw(t.scale, { x: 1.25, y: 1.25 }, { duration: 160, yoyo: true, ease: Ease.outCubic });
       },
     });
-    btn.x = t.width / 2 + 52;
+    btn.y = 60;
     c.addChild(btn);
-    c.x -= 26;
     this.layers.ui.addChild(c);
     this.labelText = t;
     this.labelC = c;
     this.tw(glow, { alpha: 0.12 }, { duration: 1100, yoyo: true, repeat: -1, ease: Ease.inOutSine });
   }
 
-  /** 주차칸 하나를 상태에 맞게 다시 그림 */
+  /** 주차칸 하나를 상태에 맞게 다시 그림 (칸 방향 = 획 방향) */
   _drawSlot(s) {
     if (!s.g) {
       s.g = new Graphics();
@@ -167,58 +137,38 @@ export class GameScene extends Scene {
     }
     const g = s.g;
     g.clear();
+    g.angle = s.angle;
     const cs = s.cs;
     if (!s.car) {
-      g.angle = s.angle;
-      const sw = s.diag ? cs * 0.5 : cs * 0.86;
-      const sh = s.diag ? cs * 0.8 : cs * 0.95;
+      const sw = cs * 0.52, sh = cs * 0.94;
       const x = -sw / 2, y = -sh / 2;
-      g.roundRect(x, y, sw, sh, 6).fill({ color: 0x1f2125, alpha: 0.85 });
-      g.roundRect(x + 2, y + 2, sw - 4, sh * 0.5, 5).fill({ color: 0xffffff, alpha: 0.03 });
-      // 흰색 주차선
-      const lw = Math.max(2.5, cs * 0.035);
-      g.roundRect(x + 1, y + 4, lw, sh - 8, lw / 2).fill({ color: 0xffffff, alpha: 0.85 });
-      g.roundRect(x + sw - lw - 1, y + 4, lw, sh - 8, lw / 2).fill({ color: 0xffffff, alpha: 0.85 });
-      // 방향 화살표 (쉐브론)
-      const a = Math.min(sw, sh) * 0.22;
-      g.moveTo(-a, -sh * 0.1 + a * 0.6).lineTo(0, -sh * 0.1 - a * 0.4).lineTo(a, -sh * 0.1 + a * 0.6)
-        .stroke({ width: Math.max(3, cs * 0.05), color: 0xffffff, alpha: 0.32, cap: 'round', join: 'round' });
-      g.moveTo(-a, sh * 0.12 + a * 0.6).lineTo(0, sh * 0.12 - a * 0.4).lineTo(a, sh * 0.12 + a * 0.6)
-        .stroke({ width: Math.max(3, cs * 0.05), color: 0xffffff, alpha: 0.18, cap: 'round', join: 'round' });
+      g.roundRect(x, y, sw, sh, 5).fill({ color: 0x1c1e22, alpha: 0.7 });
+      const lw = Math.max(2, cs * 0.035);
+      g.roundRect(x, y + 3, lw, sh - 6, lw / 2).fill({ color: 0xffffff, alpha: 0.85 });
+      g.roundRect(x + sw - lw, y + 3, lw, sh - 6, lw / 2).fill({ color: 0xffffff, alpha: 0.85 });
+      const a = sw * 0.26;
+      g.moveTo(-a, a * 0.5).lineTo(0, -a * 0.5).lineTo(a, a * 0.5)
+        .stroke({ width: Math.max(2.5, cs * 0.045), color: 0xffffff, alpha: 0.3, cap: 'round', join: 'round' });
     } else {
-      // 칸 방향 그대로, 초록빛으로
-      g.angle = s.angle;
-      const sw = s.diag ? cs * 0.56 : cs * 0.9, sh = s.diag ? cs * 0.86 : cs * 0.98;
-      g.roundRect(-sw / 2, -sh / 2, sw, sh, 12).fill({ color: 0x2bd96b, alpha: 0.28 });
-      g.roundRect(-sw / 2, -sh / 2, sw, sh, 12).stroke({ width: 3, color: 0x7dffb0, alpha: 0.85 });
-      g.roundRect(-sw / 2 + 5, -sh / 2 + 5, sw - 10, sh - 10, 8).stroke({ width: 1.5, color: 0xd0ffe2, alpha: 0.4 });
+      const sw = cs * 0.6, sh = cs * 1.0;
+      g.roundRect(-sw / 2, -sh / 2, sw, sh, 10).fill({ color: 0x2bd96b, alpha: 0.3 });
+      g.roundRect(-sw / 2, -sh / 2, sw, sh, 10).stroke({ width: 2.5, color: 0x7dffb0, alpha: 0.9 });
     }
   }
 
   _makeHints() {
-    // 다음 칸 안내 빛 (획 순서대로)
-    this.nextGlow = glowSprite(0x7fe9ff, this.cs / 60, 0.0);
-    this.layers.hint.addChild(this.nextGlow);
-    // 끌고 있는 차가 들어갈 칸 표시
+    // 끌고 있는 차가 들어갈 칸 표시 (순서 안내는 하지 않음: 아무 칸에나 자유롭게)
     this.target = new Graphics();
     this.target.visible = false;
     this.layers.hint.addChild(this.target);
-    this.targetGlow = glowSprite(0xffe066, this.cs / 50, 0.6);
+    this.targetGlow = glowSprite(0xffe066, this.cs / 55, 0.6);
     this.targetGlow.visible = false;
     this.layers.hint.addChild(this.targetGlow);
-    this._moveNextGlow(true);
   }
 
-  _nextSlot() { return this.slots.find(s => !s.car) || null; }
+  _moveNextGlow() {}
 
-  _moveNextGlow(instant = false) {
-    const s = this._nextSlot();
-    if (!s) { this.tw(this.nextGlow, { alpha: 0 }, { duration: 200 }); return; }
-    if (instant) { this.nextGlow.position.set(s.x, s.y); return; }
-    this.tw(this.nextGlow, { x: s.x, y: s.y }, { duration: 320, ease: Ease.outCubic });
-  }
-
-  _carLen(s) { return s.diag ? s.cs * 0.8 : s.cs * 0.9; }
+  _carLen(s) { return s.cs * 0.9; }
 
   // ═══════════════════════ 장난감 통 ═══════════════════════
   _makeBox() {
@@ -515,10 +465,6 @@ export class GameScene extends Scene {
   _update(dt) {
     this.time += dt;
     // 다음 칸 안내 빛 깜빡임
-    if (this.nextGlow && !this.won) {
-      this.nextGlow.alpha = 0.32 + 0.22 * Math.sin(this.time * 4);
-      this.nextGlow.scale.set((this.cs / 60) * (1 + 0.08 * Math.sin(this.time * 4)));
-    }
     // 밤에는 경찰차/구급차 경광등
     if (this.night) for (const s of this.slots) if (s.car) s.car.tickSiren(this.time * 1000);
 
@@ -535,7 +481,7 @@ export class GameScene extends Scene {
     if (t !== h.target) {
       h.target = t;
       if (t) {
-        const sw = t.diag ? t.cs * 0.56 : t.cs * 0.92, sh = t.diag ? t.cs * 0.86 : t.cs * 1.0;
+        const sw = t.cs * 0.64, sh = t.cs * 1.04;
         this.target.clear()
           .roundRect(-sw / 2, -sh / 2, sw, sh, 10).fill({ color: 0xffe066, alpha: 0.18 })
           .roundRect(-sw / 2, -sh / 2, sw, sh, 10).stroke({ width: 4, color: 0xffe066, alpha: 0.95 });
@@ -556,7 +502,6 @@ export class GameScene extends Scene {
   async _win() {
     this.target.visible = false;
     this.targetGlow.visible = false;
-    this.tw(this.nextGlow, { alpha: 0 }, { duration: 200 });
     sfx.win();
     // 주차된 차들이 획 순서대로 통통
     this.slots.forEach((s, i) => {
