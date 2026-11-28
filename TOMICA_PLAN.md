@@ -19,8 +19,8 @@
 - [x] lowboy 중장비운반트레일러 · [x] shinkansen 고속열차운반차
 
 ## 배치 3: 긴급·안전
-- [ ] unmarked 잠복경찰차 · [ ] bigambulance 대형구급차 · [ ] racecontrol 레이스관리차 · [ ] disasterjeep 재난대응지프
-- [ ] mistblower 대형송풍소방차 · [ ] ladybug 소형오프로드소방차 · [ ] scrumforce 대형구조차 · [ ] recovery 군구난차
+- [x] unmarked 잠복경찰차 · [x] bigambulance 대형구급차 · [x] racecontrol 레이스관리차 · [x] disasterjeep 재난대응지프
+- [x] mistblower 대형송풍소방차 · [x] ladybug 소형오프로드소방차 · [x] scrumforce 대형구조차 · [x] recovery 군구난차
 
 ## 배치 4: 큰 중장비
 - [ ] minedump 초대형덤프 · [ ] bigshovel 초대형굴착기 · [ ] minicrawler 미니크롤러크레인 · [ ] doublearm 쌍팔굴착기
