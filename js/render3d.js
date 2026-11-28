@@ -104,7 +104,7 @@ export function renderPatrolCar(o = {}) {
   const spoiler = layer(w, h, S, pad, g => { rr(g, 5, 6, W - 10, 6, 3); g.fill(); }, 1);
   const lightbar = layer(w, h, S, pad, g => { rr(g, 14, 52, W - 28, 7, 3); g.fill(); }, 0.8);
   const mirrors = layer(w, h, S, pad, g => { for (const x of [-3, W + 3]) { g.beginPath(); g.ellipse(x, cab1 - 6, 4, 2.6, 0, 0, Math.PI * 2); g.fill(); } }, 0.8);
-  const tires = layer(w, h, S, pad, g => { for (const y of wheelsY) for (const x of [1, W - 1]) { rr(g, x - 6, y - 11, 12, 22, 4); g.fill(); } }, 1.2);
+  const tires = layer(w, h, S, pad, g => { for (const y of wheelsY) for (const x of [3.5, W - 3.5]) { rr(g, x - 5, y - 10.5, 10, 21, 4); g.fill(); } }, 1.2);
 
   const H = new Float32Array(n);
   for (let i = 0; i < n; i++) {
@@ -119,7 +119,7 @@ export function renderPatrolCar(o = {}) {
   const paint = hex(o.paint ?? '#1d1f24'), roofPaint = hex(o.roofPaint ?? '#f4f6f8');
   const PAINT = 0, GLASS = 1, RUBBER = 2, LAMP = 3, CHROME = 4;
   // 위에서 보이는 윗면(흰색)과 옆면(검정)으로 나누는 투톤
-  const topMask = layer(w, h, S, pad, g => { g.save(); g.translate(W / 2, L / 2); g.scale((W - 13) / W, (L - 10) / L); g.translate(-W / 2, -L / 2); drawBody(g); g.restore(); }, 1.5);
+  const topMask = layer(w, h, S, pad, g => { g.save(); g.translate(W / 2, L / 2); g.scale((W - 19) / W, (L - 6) / L); g.translate(-W / 2, -L / 2); drawBody(g); g.restore(); }, 1.5);
   const glassMask = layer(w, h, S, pad, g => {
     cabinPath(g, W, cab0, cab1, 8, 4); g.fill();
     g.globalCompositeOperation = 'destination-out';
@@ -154,7 +154,7 @@ export function renderPatrolCar(o = {}) {
   const ll = Math.hypot(Lx, Ly, Lz), lx = Lx / ll, ly = Ly / ll, lz = Lz / ll;
   const hx = lx, hy = ly, hz = lz + 1, hl = Math.hypot(hx, hy, hz);
   const out = new Uint8ClampedArray(n * 4);
-  const k = 28 / S;                                   // 기울기 세기
+  const k = 46 / S;                                   // 기울기 세기
 
   // 하늘·스튜디오 조명 반사 (반사 방향 → 색)
   const env = (rx, ry, rz) => {
@@ -162,7 +162,7 @@ export function renderPatrolCar(o = {}) {
     let r = 0.30 + 0.55 * up, g = 0.34 + 0.55 * up, b = 0.42 + 0.55 * up;
     if (rz < 0.25) { const t = (0.25 - rz) / 1.25; r = r * (1 - t) + 0.22 * t; g = g * (1 - t) + 0.20 * t; b = b * (1 - t) + 0.18 * t; }
     // 길쭉한 소프트박스 조명 두 줄
-    const box = Math.exp(-(((ry + 0.35) / 0.12) ** 2)) * clamp(rz * 1.4, 0, 1);
+    const box = (Math.exp(-(((ry + 0.38) / 0.12) ** 2)) + Math.exp(-(((ry - 0.42) / 0.10) ** 2)) * 0.8) * clamp(rz * 1.4, 0, 1);
     const box2 = Math.exp(-(((rx - 0.45) / 0.10) ** 2)) * clamp(rz * 1.4, 0, 1) * 0.6;
     return [r + box + box2, g + box + box2, b + box * 1.05 + box2];
   };
@@ -186,7 +186,7 @@ export function renderPatrolCar(o = {}) {
       let mat = PAINT, base;
       const dr = deco[i * 4] / 255, dg = deco[i * 4 + 1] / 255, db = deco[i * 4 + 2] / 255, da = deco[i * 4 + 3] / 255;
       if (tires[i] > 0.5 && bodyMask[i] < 0.5) { mat = RUBBER; base = [0.07, 0.07, 0.08]; }
-      else if (glassMask[i] > 0.5) { mat = GLASS; base = [0.05, 0.07, 0.10]; }
+      else if (glassMask[i] > 0.5) { mat = GLASS; base = [0.015, 0.02, 0.035]; }
       else if (mirrors[i] > 0.5 && bodyMask[i] < 0.5) { base = paint; }
       else {
         const t = topMask[i];
@@ -200,7 +200,8 @@ export function renderPatrolCar(o = {}) {
       let r, g, b;
       if (mat === GLASS) {
         const s = Math.pow(ndh, 90) * 1.6;
-        r = base[0] + er * (0.25 + fres * 0.6) + s; g = base[1] + eg * (0.25 + fres * 0.6) + s; b = base[2] + eb * (0.28 + fres * 0.6) + s;
+        const gl = 0.10 + fres * 0.9;
+        r = base[0] + er * gl + s; g = base[1] + eg * gl + s; b = base[2] + eb * gl * 1.08 + s;
       } else if (mat === RUBBER) {
         const lit = 0.25 + 0.6 * diff;
         r = base[0] * lit + Math.pow(ndh, 8) * 0.06; g = base[1] * lit + Math.pow(ndh, 8) * 0.06; b = base[2] * lit + Math.pow(ndh, 8) * 0.07;
