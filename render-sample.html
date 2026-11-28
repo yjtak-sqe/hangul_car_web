@@ -8,6 +8,7 @@
 {
  "imports": {
   "pixi.js": "./lib/pixi.min.mjs?v=1.11",
+  "three": "./lib/three.module.min.js",
   "./js/art.js": "./js/art.js?v=1.11",
   "./js/audio.js": "./js/audio.js?v=1.11",
   "./js/background.js": "./js/background.js?v=1.11",
@@ -43,14 +44,14 @@ small { color:#b9c8f0; }
 <div class="row lot" id="big"></div>
 <h2>게임 크기 (주차장에서 보이는 크기, 여러 방향)</h2>
 <div class="row lot" id="small"></div>
-<p><small>새 방식: 높이 지도로 빛·반사·그림자를 계산 (다이캐스트 장난감 느낌). 상표·로고는 넣지 않아요.</small></p>
+<p><small>새 방식: three.js 로 진짜 3D 모형을 만들어 위에서 찍은 그림 (금속 광택·반사·그림자). 상표·로고는 넣지 않아요.</small></p>
 </main>
 <script type="module">
 import { vehicleTexture } from './js/vehicles.js';
-import { renderPatrolCar } from './js/render3d.js';
+const { renderPatrolCar3D } = await import('./js/car3d.js?v=' + Date.now());
 const old = id => vehicleTexture(id).source.resource;
 const t0 = performance.now();
-const neu = renderPatrolCar({ S: 4 });
+const neu = renderPatrolCar3D({ px: 640 });
 const ms = Math.round(performance.now() - t0);
 function fig(parent, src, h, cap, rot = 0) {
   const f = document.createElement('figure');
