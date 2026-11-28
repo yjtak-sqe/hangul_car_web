@@ -394,6 +394,19 @@ export class GameScene extends Scene {
   }
   _sideOffsets(side) { return side === 'left' ? { f: 236, b: 22 - BOX.x } : { f: 0, b: 0 }; }
 
+  /**
+   * 바닥 차가 놓일 수 있는 안전한 위치 (주차장 좌표).
+   * fieldX: 주차장 묶음의 x 이동량, side: 장난감 통 위치, len: 차 길이
+   */
+  _safeGround(x, y, fieldX, side, len) {
+    const m = Math.max(30, len * 0.55);
+    const minGX = (side === 'left' ? BOX.w + 40 : 0) + m;            // 화면 좌표 기준 범위
+    const maxGX = (side === 'left' ? DW : BOX.x - 18) - m;
+    const gx = Math.max(minGX, Math.min(maxGX, x + fieldX));
+    const gy = Math.max(96 + m * 0.6, Math.min(DH - m * 0.6, y));
+    return { x: gx - fieldX, y: gy };
+  }
+
   /** 장난감 통을 반대쪽으로 옮기기 (게임 중에도 가능) */
   _flipBox() {
     if (this.flipping) return;
@@ -404,6 +417,11 @@ export class GameScene extends Scene {
     const off = this._sideOffsets(this.boxSide);
     sfx.drop();
     this.tw(this.field, { x: off.f }, { duration: 480, ease: Ease.inOutCubic });
+    // 바닥에 둔 차가 화면 밖이나 통 아래로 밀려나지 않게 같이 옮겨 줌
+    for (const car of this.ground) {
+      const safe = this._safeGround(car.x, car.y, off.f, this.boxSide, car.len);
+      if (safe.x !== car.x || safe.y !== car.y) this.tw(car, { x: safe.x, y: safe.y }, { duration: 480, ease: Ease.inOutCubic });
+    }
     this.tw(this.layers.box, { x: off.b }, { duration: 520, ease: Ease.inOutCubic }).done.then(() => {
       this.flipping = false;
       if (!this.dead) this._makeHandle();
@@ -657,8 +675,10 @@ export class GameScene extends Scene {
     const fp = this._toField(p);
     const s = this._findTarget(fp.x, fp.y);
     if (s) { this._park(car, s); return; }
-    // 바닥에 내려놓기
+    // 바닥에 내려놓기 (화면·장난감 통 밖으로 나가지 않게)
     this._reparent(car, this.layers.cars);
+    const safe = this._safeGround(car.x, car.y, this.field.x, this.boxSide, 84);
+    if (safe.x !== car.x || safe.y !== car.y) this.tw(car, { x: safe.x, y: safe.y }, { duration: 260, ease: Ease.outCubic });
     const len0 = car.len, o = { k: 1 };
     this.tw(o, { k: 0 }, {
       duration: 220, ease: Ease.outBounce,
