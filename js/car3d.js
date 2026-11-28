@@ -80,7 +80,7 @@ export function renderPatrolCar3D(opt = {}) {
 
   const black = paintMat(0x16181d);
   const white = paintMat(0xe8ebee, { envMapIntensity: 0.75 });
-  const glass = new THREE.MeshPhysicalMaterial({ color: 0x0b1220, roughness: 0.04, metalness: 0.1, clearcoat: 1, envMapIntensity: 1.6 });
+  const glass = new THREE.MeshPhysicalMaterial({ color: 0x0a1426, roughness: 0.08, metalness: 0.3, clearcoat: 1, envMapIntensity: 0.55 });
   const rubber = new THREE.MeshStandardMaterial({ color: 0x151515, roughness: 0.85 });
   const rim = new THREE.MeshStandardMaterial({ color: 0xc9ced6, roughness: 0.25, metalness: 1 });
   const chrome = new THREE.MeshStandardMaterial({ color: 0xdfe4ea, roughness: 0.12, metalness: 1 });
@@ -108,8 +108,6 @@ export function renderPatrolCar3D(opt = {}) {
     add(f, black, s * (W / 2 - 0.16), 0.66, z);
   }
   // 본넷 가운데 살짝 솟음
-  const hood = slab(roundRect(0.9, 1.0, 0.35), 0.01, 0.07, 6);
-  add(hood, white, 0, 0.83, 1.55);
 
   // 유리 지붕(그린하우스): 옆에서 본 모양(뒤유리 → 지붕 → 앞유리)을 폭 방향으로 밀어 만든다
   const prof = new THREE.Shape();
@@ -137,10 +135,10 @@ export function renderPatrolCar3D(opt = {}) {
   }
   // 앞·뒤 등
   for (const s of [-1, 1]) {
-    const hl = new THREE.SphereGeometry(0.16, 24, 12); hl.scale(1.5, 0.45, 0.75);
-    add(hl, headLamp, s * 0.6, 0.72, L / 2 - 0.12).rotation.y = s * 0.25;
+    const hl = new THREE.SphereGeometry(0.16, 24, 12); hl.scale(1.5, 0.35, 0.8);
+    add(hl, headLamp, s * 0.58, 0.86, L / 2 - 0.2).rotation.y = s * 0.3;
     const tl = slab(roundRect(0.42, 0.1, 0.05), 0.02, 0.04, 4);
-    add(tl, tailLamp, s * 0.6, 0.72, -L / 2 + 0.06);
+    add(tl, tailLamp, s * 0.55, 0.86, -L / 2 + 0.1);
   }
   // 앞 그릴, 사이드미러, 뒤 날개(스포일러)
   add(slab(roundRect(0.7, 0.08, 0.04), 0.02, 0.03, 4), chrome, 0, 0.55, L / 2 - 0.02);
