@@ -108,6 +108,8 @@ if (window.speechSynthesis) {
 function browserSpeak(text, lang = 'ko') {
   if (!window.speechSynthesis) return;
   window.speechSynthesis.cancel();
+  voiceToken++;
+  speechEndsAt = performance.now() + 400 + String(text).length * 230;   // 대략 끝나는 시각
   const u = new SpeechSynthesisUtterance(text);
   if (!voices[lang]) voices[lang] = pickVoice(lang);
   if (voices[lang]) u.voice = voices[lang];
@@ -129,11 +131,12 @@ const LETTER_SAY = {
 // 1) 말할 내용 전체가 파일로 있으면 그 파일
 // 2) 짧은 한글 단어는 글자(음절) 파일을 이어서
 // 3) 그래도 없으면 브라우저 음성
+let voiceToken = 0;
 let voiceIndex = null;
+let speechEndsAt = 0;
 // 음성 파일을 다시 만들면 이름이 같아도 새로 받도록 앱 버전을 붙인다
 const VQ = '?v=' + (document.querySelector('meta[name=app-version]')?.content || '0');
 const voiceReady = fetch('voice/index.json' + VQ).then(r => r.ok ? r.json() : null).then(j => { voiceIndex = j; }).catch(() => {});
-let voiceToken = 0;
 let voiceNodes = [];
 const bufCache = {};      // path → Promise<AudioBuffer>
 
@@ -198,6 +201,7 @@ async function speakFile(text, lang, pre = null) {
       const ok = await new Promise(res => { a.onended = () => res(true); a.onerror = () => res(false); a.play().catch(() => res(false)); });
       if (!ok) return false;
     }
+    speechEndsAt = performance.now();
     return true;
   }
   if (!voiceGain) { voiceGain = ctx.createGain(); voiceGain.gain.value = 1; voiceGain.connect(ctx.destination); }
@@ -208,6 +212,7 @@ async function speakFile(text, lang, pre = null) {
     voiceNodes.push(src);
     t += b.duration + (bufs.length > 1 ? 0.03 : 0);
   }
+  speechEndsAt = performance.now() + (t - ctx.currentTime) * 1000;
   return true;
 }
 let voiceGain = null;
@@ -406,4 +411,12 @@ export function horn(kind = 'car') {
     lp.connect(g); g.connect(master);
     for (const f of fs) { const o = ctx.createOscillator(); o.type = 'square'; o.frequency.value = f; o.connect(lp); o.start(t); o.stop(t + dur + 0.02); }
   }
+}
+
+/** 말을 다 한 뒤에 fn 실행 (그사이 다른 말을 시작하면 실행하지 않음) */
+export async function speakThen(text, fn) {
+  await speak(text);
+  const tok = voiceToken;
+  await new Promise(r => setTimeout(r, Math.max(0, speechEndsAt - performance.now()) + 60));
+  if (tok === voiceToken) fn();
 }

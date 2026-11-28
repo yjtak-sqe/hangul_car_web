@@ -9,7 +9,7 @@ import { bakeParkingLot } from '../lot.js';
 import { Ease } from '../tween.js';
 import { Button, BTN, label, speakerIcon, checkIcon, glowSprite, musicIcon } from '../ui.js';
 import { CarView, Particles } from '../fx.js';
-import { playBgm, stopBgm, speak, preloadSpeech, sfx, unlockAudio, isMusicOn, setMusic, engine, horn } from '../audio.js';
+import { playBgm, stopBgm, speak, preloadSpeech, sfx, unlockAudio, isMusicOn, setMusic, engine, horn, speakThen } from '../audio.js';
 import { MenuScene } from './menu.js';
 
 // 배치 영역 (설계 좌표)
@@ -566,7 +566,6 @@ export class GameScene extends Scene {
       const gc = this.ground[i];
       if (dist(fp.x, fp.y, gc.x, gc.y) < Math.max(46, gc.len * 0.45)) {
         this.ground.splice(i, 1);
-        horn(hornKind(gc.type));
         this._hold(gc, p, null);
         return;
       }
@@ -600,7 +599,6 @@ export class GameScene extends Scene {
         car.setLights(false);
         this._updateProg();
         this._moveNextGlow();
-        horn(hornKind(car.type));
         this._hold(car, p, null);
         sfx.back();
         return;
@@ -618,7 +616,8 @@ export class GameScene extends Scene {
     this.held = { car, origin, start: { x: p.x, y: p.y }, moved: false, fresh: true, target: null, px: p.x, py: p.y };
     const info = vehicleInfo(car.type);
     this._nameTag(info.name, car.rare);
-    speak(info.name);                       // '빨간 세단' 처럼 색깔과 이름을 말해 주기
+    // '빨간 세단' 처럼 색깔과 이름을 말한 뒤 빵빵 (긴급차는 삐뽀삐뽀)
+    speakThen(info.name, () => { if (!this.dead) horn(hornKind(car.type)); });
     engine.start(engineKind(car.type));     // 옮기는 동안 부릉부릉
     this.held.lx = car.x; this.held.ly = car.y;
     const len0 = car.len;
