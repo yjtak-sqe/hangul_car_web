@@ -33,3 +33,18 @@
 
 ## 마무리
 - [x] 새 꾸러미 (선물 상자) 추가 (배치마다 추가, 총 8개) · [x] 새 이름 음성 만들기 (51개) · [x] 도감 확인
+
+# 2차: 프리미엄·레이싱·기프트 세트·단종 모델에서 (중복 없이)
+프리미엄은 대부분 실제 회사 스포츠카라, 회사 디자인 대신 **종류**로 만든다.
+언리미티드·드림 토미카(영화·만화 캐릭터 차)는 저작권 캐릭터라 만들지 않는다.
+
+## 배치 6: 하늘·군용·레이싱
+- [ ] tank 전차 · [ ] combatvehicle 기동전투차 · [ ] bluejet 곡예비행기 · [ ] fighter 전투기 · [ ] airliner 여객기 · [ ] doctorheli 닥터헬기
+- [ ] silhouette 실루엣레이서 · [ ] lemans 내구레이스카 · [ ] sixwheel 6바퀴경주차 · [ ] raceteam 경주차운반트럭 · [ ] mini4wd 미니카
+
+## 배치 7: 스포츠카 종류·도로 서비스
+- [ ] popup 팝업라이트스포츠카 · [ ] classicmini 꼬마클래식카 · [ ] steeltruck 각진전기트럭 · [ ] safetycar 세이프티카
+- [ ] signcar 표지판차 · [ ] mountainrescue 산악구조차 · [ ] roadservice 긴급출동서비스카 · [ ] roadpatrol 도로순찰차
+
+## 배치 8: 기프트 세트 테마
+- [ ] fishtruck 생선트럭 · [ ] dinotruck 공룡운반차 · [ ] poletrailer 장대화물트레일러 · [ ] icetrailer 아이스크림트레일러
