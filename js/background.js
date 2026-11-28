@@ -1,6 +1,7 @@
 // 화면 전체를 채우는 살아 있는 배경 (하늘·해/달·별·구름·도시·잔디·도로·지나가는 차)
 import { Container, Sprite, TilingSprite, Graphics } from 'pixi.js';
-import { TEX, THEMES, CAR_IDS } from './art.js';
+import { TEX, THEMES } from './art.js';
+import { randomVehicle } from './vehicles.js';
 import { CarView } from './fx.js';
 import { DW, DH } from './config.js';
 
@@ -145,7 +146,7 @@ class Layer {
   spawnCar() {
     const { w, s, road } = this;
     const dir = Math.random() < 0.5 ? 1 : -1;
-    const car = new CarView(CAR_IDS[Math.floor(Math.random() * CAR_IDS.length)], { lights: this.t.id === 'night' });
+    const car = new CarView(randomVehicle(Math.random() < 0.7 ? 'city' : 'work'), { lights: this.t.id === 'night' });
     car.setLength(Math.max(34, 52 * s));
     car.angle = dir === 1 ? -90 : 90;    // 앞(헤드라이트)이 진행 방향으로
     car.y = road.y + (dir === 1 ? road.h * 0.72 : road.h * 0.3);

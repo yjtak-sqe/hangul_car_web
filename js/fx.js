@@ -1,6 +1,7 @@
 // 파티클 · 자동차 뷰
 import { Container, Sprite } from 'pixi.js';
-import { TEX, CAR_TEX, CAR_TYPES } from './art.js';
+import { TEX } from './art.js';
+import { vehicleTexture, vehicleType, vehicleWidth, vehicleInfo, VEH_LEN, SIREN_Y } from './vehicles.js';
 
 const rand = (a, b) => a + Math.random() * (b - a);
 
@@ -88,24 +89,28 @@ export class Particles {
 }
 
 /**
- * 탑뷰 자동차. 텍스처 원본은 58×126(앞=아래쪽 노란 헤드라이트).
+ * 탑뷰 자동차. vehicles.js 의 차량 id 를 받는다 (앞 = +y 쪽, 길이 140 기준).
  * setLength(px)로 길이를 맞춘다.
  */
 export class CarView extends Container {
-  constructor(type, { lights = false } = {}) {
+  constructor(id, { lights = false } = {}) {
     super();
-    this.type = type;
+    this.type = id;
+    this.vtype = vehicleType(id);
+    this.vw = vehicleWidth(id);
     this.shadow = new Sprite(TEX.glow);
     this.shadow.anchor.set(0.5);
     this.shadow.tint = 0x000000;
     this.shadow.alpha = 0.35;
-    this.shadow.scale.set(0.62, 1.15);
+    this.shadow.width = this.vw * 1.35; this.shadow.height = VEH_LEN * 1.12;
+    this._sh = { x: this.shadow.scale.x, y: this.shadow.scale.y };
     this.shadow.position.set(3, 5);
     this.addChild(this.shadow);
 
-    this.body = new Sprite(CAR_TEX[type]);
+    this.body = new Sprite(vehicleTexture(id));
     this.body.anchor.set(0.5);
     this.addChild(this.body);
+    this.rare = vehicleInfo(id).rare;
 
     this.lightsC = null;
     if (lights) this.setLights(true);
@@ -115,7 +120,7 @@ export class CarView extends Container {
 
   setLength(len) {
     this.len = len;
-    this.scale.set(len / 126);
+    this.scale.set(len / VEH_LEN);
     return this;
   }
 
@@ -124,29 +129,30 @@ export class CarView extends Container {
     this.lift = v;
     this.shadow.position.set(3 + v * 10, 5 + v * 16);
     this.shadow.alpha = 0.35 - v * 0.12;
-    this.shadow.scale.set(0.62 + v * 0.1, 1.15 + v * 0.12);
+    this.shadow.scale.set(this._sh.x * (1 + v * 0.12), this._sh.y * (1 + v * 0.1));
   }
 
   setLights(on) {
     if (on && !this.lightsC) {
       const c = new Container();
-      // 헤드라이트 불빛 (앞=+y)
+      const hx = Math.max(4, this.vw / 2 - 9.5);
       const beam = new Sprite(TEX.glow);
-      beam.anchor.set(0.5, 0.15); beam.position.set(0, 58);
-      beam.scale.set(0.95, 1.1); beam.tint = 0xfff1b0; beam.alpha = 0.55; beam.blendMode = 'add';
+      beam.anchor.set(0.5, 0.15); beam.position.set(0, 64);
+      beam.scale.set(this.vw / 60, 1.1); beam.tint = 0xfff1b0; beam.alpha = 0.5; beam.blendMode = 'add';
       c.addChild(beam);
-      [-16, 16].forEach(x => {
+      [-hx, hx].forEach(x => {
         const h = new Sprite(TEX.glow);
-        h.anchor.set(0.5); h.position.set(x, 110 - 63); h.scale.set(0.28); h.tint = 0xfff6c8; h.blendMode = 'add';
+        h.anchor.set(0.5); h.position.set(x, 61); h.scale.set(0.26); h.tint = 0xfff6c8; h.blendMode = 'add';
         c.addChild(h);
         const t = new Sprite(TEX.glow);
-        t.anchor.set(0.5); t.position.set(x, 15 - 63); t.scale.set(0.22); t.tint = 0xff3030; t.alpha = 0.8; t.blendMode = 'add';
+        t.anchor.set(0.5); t.position.set(x, -64); t.scale.set(0.2); t.tint = 0xff3030; t.alpha = 0.8; t.blendMode = 'add';
         c.addChild(t);
       });
-      const def = CAR_TYPES.find(t => t.id === this.type);
-      if (def && def.siren) {
-        const r = new Sprite(TEX.glow); r.anchor.set(0.5); r.position.set(-7, -20); r.scale.set(0.35); r.tint = 0xff2a2a; r.blendMode = 'add';
-        const b = new Sprite(TEX.glow); b.anchor.set(0.5); b.position.set(7, -20); b.scale.set(0.35); b.tint = 0x2a6bff; b.blendMode = 'add';
+      if (this.vtype in SIREN_Y) {
+        const y = SIREN_Y[this.vtype];
+        const amber = this.vtype === 'garbage' || this.vtype === 'tow';
+        const r = new Sprite(TEX.glow); r.anchor.set(0.5); r.position.set(-8, y); r.scale.set(0.38); r.tint = amber ? 0xffb300 : 0xff2a2a; r.blendMode = 'add';
+        const b = new Sprite(TEX.glow); b.anchor.set(0.5); b.position.set(8, y); b.scale.set(0.38); b.tint = amber ? 0xffb300 : (this.vtype === 'police' ? 0x2a6bff : 0xff2a2a); b.blendMode = 'add';
         c.addChild(r, b);
         c.siren = [r, b];
       }

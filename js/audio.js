@@ -36,11 +36,28 @@ let ttsAudio = null;
 // GitHub Pages 등에서는 서버가 없으므로 처음부터 브라우저 음성 사용
 let ttsServerOk = !location.hostname.endsWith('github.io') || params.has('tts');
 
+// 기기마다 기본 음성이 달라서, 품질 좋은 한국어 음성을 이름으로 골라 고정한다.
+// (데스크톱 크롬: Google 한국의 / 엣지: SunHi·InJoon 온라인 / 애플: Yuna / 윈도우: Heami)
+const VOICE_PREF = [/Google\s*한국/i, /SunHi|InJoon|Hyunsu|Online \(Natural\)/i, /Yuna/i, /Heami/i];
+let koVoice = null;
+function pickVoice() {
+  if (!window.speechSynthesis) return null;
+  const vs = window.speechSynthesis.getVoices().filter(v => /^ko/i.test(v.lang));
+  for (const re of VOICE_PREF) { const v = vs.find(x => re.test(x.name)); if (v) return v; }
+  return vs[0] || null;
+}
+if (window.speechSynthesis) {
+  koVoice = pickVoice();
+  window.speechSynthesis.addEventListener?.('voiceschanged', () => { koVoice = pickVoice(); });
+}
+
 function browserSpeak(text) {
   if (!window.speechSynthesis) return;
   window.speechSynthesis.cancel();
   const u = new SpeechSynthesisUtterance(text);
-  u.lang = 'ko-KR'; u.rate = 0.8; u.pitch = 1.3;
+  if (!koVoice) koVoice = pickVoice();
+  if (koVoice) u.voice = koVoice;
+  u.lang = 'ko-KR'; u.rate = 0.85; u.pitch = 1.15;
   window.speechSynthesis.speak(u);
 }
 
@@ -109,6 +126,8 @@ export const sfx = {
   drop()  { tone(300, { dur: 0.14, type: 'triangle', slide: 0.6, vol: 0.5 }); },
   back()  { tone(500, { dur: 0.16, type: 'triangle', slide: 0.5, vol: 0.45 }); },
   click() { tone(880, { dur: 0.07, type: 'square', vol: 0.18 }); },
+  pop()   { tone(600 + Math.random() * 300, { dur: 0.09, type: 'sine', slide: 1.9, vol: 0.35 }); },
+  rare()  { [1046.5, 1318.5, 1568, 2093].forEach((f, i) => tone(f, { at: i * 0.07, dur: 0.3, type: 'triangle', vol: 0.5 })); },
   park(i) {
     const f = SCALE[i % SCALE.length] * (1 + Math.floor(i / SCALE.length) * 0.5);
     tone(f, { dur: 0.25, type: 'sine', vol: 0.8 });

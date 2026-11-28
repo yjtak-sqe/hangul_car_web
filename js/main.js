@@ -1,6 +1,6 @@
 import { Application, Container, Graphics } from 'pixi.js';
 import { DW, DH, state } from './config.js';
-import { RES, makeCommonTextures, makeCarTextures } from './art.js';
+import { RES, makeCommonTextures } from './art.js';
 import { Tweens, Ease } from './tween.js';
 import { Background } from './background.js';
 import { MenuScene } from './scenes/menu.js';
@@ -28,7 +28,7 @@ async function boot() {
 
   const tweens = new Tweens(app.ticker);
   makeCommonTextures();
-  await Promise.all([makeCarTextures(), ensureFont(FONT_SAMPLE)]);
+  await ensureFont(FONT_SAMPLE);   // 자동차 그림에도 Jua 글꼴을 쓰므로 먼저 받기
 
   const bg = new Background(app, tweens);
   app.stage.addChild(bg.view);

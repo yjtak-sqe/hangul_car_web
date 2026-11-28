@@ -420,136 +420,52 @@ export function bakePanel(w, h, { r = 20, top = '#ffffff', bottom = '#e9f0ff', b
   return out;
 }
 
-// ── 자동차 (원본 SVG 그대로) ────────────────────────────────
-function makeCarSVG(b1, b2, r1, r2, extras = '') {
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="58" height="126" viewBox="0 0 58 126">
-  <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="0">
-      <stop offset="0%" stop-color="${b1}"/><stop offset="12%" stop-color="${b2}"/>
-      <stop offset="30%" stop-color="${b2}"/><stop offset="52%" stop-color="${b2}"/>
-      <stop offset="78%" stop-color="${b1}"/><stop offset="100%" stop-color="${b1}"/>
-    </linearGradient>
-    <linearGradient id="rg" x1="0.1" y1="0" x2="0.9" y2="1">
-      <stop offset="0%" stop-color="${r1}"/><stop offset="35%" stop-color="${r1}"/>
-      <stop offset="70%" stop-color="${r2}"/><stop offset="100%" stop-color="${r2}"/>
-    </linearGradient>
-    <linearGradient id="sg" x1="0.15" y1="0" x2="0.55" y2="1">
-      <stop offset="0%" stop-color="white" stop-opacity="0.72"/>
-      <stop offset="55%" stop-color="white" stop-opacity="0.08"/>
-      <stop offset="100%" stop-color="white" stop-opacity="0"/>
-    </linearGradient>
-    <linearGradient id="gg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#c8e8f8" stop-opacity="0.92"/>
-      <stop offset="50%" stop-color="#78b8e8" stop-opacity="0.75"/>
-      <stop offset="100%" stop-color="#4888c0" stop-opacity="0.85"/>
-    </linearGradient>
-    <linearGradient id="gh" x1="0" y1="0" x2="0.6" y2="1">
-      <stop offset="0%" stop-color="white" stop-opacity="0.6"/>
-      <stop offset="100%" stop-color="white" stop-opacity="0"/>
-    </linearGradient>
-    <radialGradient id="tg" cx="38%" cy="32%" r="62%">
-      <stop offset="0%" stop-color="#555"/><stop offset="100%" stop-color="#111"/>
-    </radialGradient>
-    <radialGradient id="rimg" cx="35%" cy="30%" r="65%">
-      <stop offset="0%" stop-color="#ececec"/><stop offset="55%" stop-color="#b8b8b8"/>
-      <stop offset="100%" stop-color="#787878"/>
-    </radialGradient>
-    <filter id="bs" x="-15%" y="-8%" width="130%" height="120%">
-      <feDropShadow dx="2" dy="3" stdDeviation="3" flood-opacity="0.42"/>
-    </filter>
-    <filter id="rs" x="-15%" y="-10%" width="130%" height="125%">
-      <feDropShadow dx="1" dy="2" stdDeviation="2.5" flood-opacity="0.30"/>
-    </filter>
-  </defs>
-  <rect x="0" y="14" width="13" height="26" rx="6" fill="url(#tg)"/>
-  <rect x="45" y="14" width="13" height="26" rx="6" fill="url(#tg)"/>
-  <rect x="0" y="86" width="13" height="26" rx="6" fill="url(#tg)"/>
-  <rect x="45" y="86" width="13" height="26" rx="6" fill="url(#tg)"/>
-  <circle cx="6.5" cy="27" r="6.5" fill="url(#rimg)"/><circle cx="51.5" cy="27" r="6.5" fill="url(#rimg)"/>
-  <circle cx="6.5" cy="99" r="6.5" fill="url(#rimg)"/><circle cx="51.5" cy="99" r="6.5" fill="url(#rimg)"/>
-  <circle cx="6.5" cy="27" r="2.8" fill="#f0f0f0"/><circle cx="51.5" cy="27" r="2.8" fill="#f0f0f0"/>
-  <circle cx="6.5" cy="99" r="2.8" fill="#f0f0f0"/><circle cx="51.5" cy="99" r="2.8" fill="#f0f0f0"/>
-  <rect x="5" y="10" width="48" height="106" rx="11" fill="url(#bg)" filter="url(#bs)"/>
-  <rect x="5" y="10" width="48" height="106" rx="11" fill="none" stroke="rgba(0,0,0,0.18)" stroke-width="1.2"/>
-  <rect x="8" y="12" width="42" height="22" rx="8" fill="rgba(0,0,0,0.09)"/>
-  <rect x="12" y="14" width="34" height="4" rx="2" fill="rgba(255,255,255,0.25)"/>
-  <rect x="8" y="92" width="42" height="22" rx="8" fill="rgba(0,0,0,0.09)"/>
-  <rect x="12" y="95" width="20" height="4" rx="2" fill="rgba(255,255,255,0.22)"/>
-  <rect x="13" y="19" width="32" height="17" rx="5" fill="url(#gg)"/>
-  <rect x="14" y="20" width="18" height="8" rx="3" fill="url(#gh)"/>
-  <line x1="15" y1="34" x2="43" y2="34" stroke="rgba(0,0,0,0.25)" stroke-width="1"/>
-  <rect x="12" y="37" width="34" height="52" rx="8" fill="url(#rg)" filter="url(#rs)"/>
-  <rect x="12" y="37" width="34" height="52" rx="8" fill="none" stroke="rgba(0,0,0,0.13)" stroke-width="1.3"/>
-  <ellipse cx="22" cy="45" rx="9" ry="6" fill="rgba(255,255,255,0.38)"/>
-  <line x1="7" y1="65" x2="51" y2="65" stroke="rgba(0,0,0,0.16)" stroke-width="1.4"/>
-  <rect x="6" y="54" width="5" height="2.5" rx="1.2" fill="rgba(0,0,0,0.22)"/>
-  <rect x="47" y="54" width="5" height="2.5" rx="1.2" fill="rgba(0,0,0,0.22)"/>
-  <rect x="6" y="71" width="5" height="2.5" rx="1.2" fill="rgba(0,0,0,0.22)"/>
-  <rect x="47" y="71" width="5" height="2.5" rx="1.2" fill="rgba(0,0,0,0.22)"/>
-  <rect x="13" y="90" width="32" height="17" rx="5" fill="url(#gg)"/>
-  <rect x="14" y="91" width="18" height="8" rx="3" fill="url(#gh)"/>
-  <line x1="15" y1="97" x2="43" y2="97" stroke="rgba(0,0,0,0.25)" stroke-width="1"/>
-  <rect x="7" y="11" width="12" height="9" rx="3" fill="#ffcccc"/>
-  <rect x="39" y="11" width="12" height="9" rx="3" fill="#ffcccc"/>
-  <rect x="8" y="12" width="6" height="4" rx="2" fill="rgba(255,255,255,0.65)"/>
-  <rect x="40" y="12" width="6" height="4" rx="2" fill="rgba(255,255,255,0.65)"/>
-  <rect x="7" y="106" width="12" height="9" rx="3" fill="#fffacc"/>
-  <rect x="39" y="106" width="12" height="9" rx="3" fill="#fffacc"/>
-  <rect x="8" y="107" width="7" height="4" rx="2" fill="rgba(255,255,255,0.80)"/>
-  <rect x="40" y="107" width="7" height="4" rx="2" fill="rgba(255,255,255,0.80)"/>
-  <rect x="5" y="10" width="48" height="106" rx="11" fill="url(#sg)"/>
-${extras}</svg>`;
-}
-
-const POLICE = `
-  <rect x="5" y="60" width="48" height="5" rx="2" fill="#1565C0" opacity="0.88"/>
-  <rect x="5" y="64" width="48" height="2" rx="1" fill="#0D47A1" opacity="0.5"/>
-  <rect x="15" y="38" width="28" height="9" rx="3" fill="#1a1a1a"/>
-  <rect x="16" y="39" width="12" height="7" rx="2" fill="#F44336"/>
-  <rect x="30" y="39" width="12" height="7" rx="2" fill="#1565C0"/>`;
-const TAXI = `
-  <rect x="5" y="60" width="48" height="6" rx="1" fill="#fff" opacity="0.75"/>
-  <rect x="5" y="60" width="6" height="6" fill="#111"/><rect x="17" y="60" width="6" height="6" fill="#111"/>
-  <rect x="29" y="60" width="6" height="6" fill="#111"/><rect x="41" y="60" width="6" height="6" fill="#111"/>
-  <rect x="18" y="37" width="22" height="10" rx="3" fill="#e65100"/>
-  <rect x="20" y="39" width="18" height="6" rx="2" fill="#ff6d00"/>`;
-const FIRE = `
-  <rect x="5" y="57" width="48" height="5" rx="2" fill="#FDD835" opacity="0.92"/>
-  <path d="M14,50 Q29,46 44,50" fill="none" stroke="#8D6E63" stroke-width="5" stroke-linecap="round"/>
-  <path d="M14,50 Q29,46 44,50" fill="none" stroke="#5D4037" stroke-width="2" stroke-linecap="round" stroke-dasharray="3,3"/>`;
-const AMBULANCE = `
-  <rect x="5" y="58" width="48" height="5" rx="2" fill="#D32F2F" opacity="0.88"/>
-  <rect x="20" y="44" width="18" height="15" rx="3" fill="rgba(255,255,255,0.55)"/>
-  <rect x="24" y="50" width="10" height="3" rx="1" fill="#D32F2F"/>
-  <rect x="27" y="47" width="4" height="9" rx="1" fill="#D32F2F"/>`;
-const SUV = `<rect x="5" y="36" width="48" height="54" rx="7" fill="rgba(0,0,0,0.08)"/>`;
-
-export const CAR_TYPES = [
-  { id: 'police', svg: makeCarSVG('#b8b8b8', '#f8f8f8', '#e0e0e0', '#b0b0b0', POLICE), siren: true },
-  { id: 'taxi', svg: makeCarSVG('#b8870a', '#FFD740', '#FFC400', '#b07800', TAXI) },
-  { id: 'fire', svg: makeCarSVG('#8B0000', '#EF5350', '#E53935', '#7B0000', FIRE) },
-  { id: 'ambulance', svg: makeCarSVG('#b0c8d8', '#e8f4ff', '#f0f8ff', '#c0d8e8', AMBULANCE), siren: true },
-  { id: 'red', svg: makeCarSVG('#7B0000', '#EF5350', '#E53935', '#8B1010') },
-  { id: 'blue', svg: makeCarSVG('#0D2B6B', '#42A5F5', '#2196F3', '#0D4080') },
-  { id: 'green', svg: makeCarSVG('#1B4020', '#66BB6A', '#4CAF50', '#2A6030') },
-  { id: 'orange', svg: makeCarSVG('#8B2500', '#FF7043', '#FF5722', '#A03010') },
-  { id: 'purple', svg: makeCarSVG('#350060', '#CE93D8', '#BA68C8', '#4A0070') },
-  { id: 'teal', svg: makeCarSVG('#003530', '#4DB6AC', '#009688', '#005048') },
-  { id: 'pink', svg: makeCarSVG('#7B0040', '#F48FB1', '#E91E63', '#8B0050') },
-  { id: 'silver', svg: makeCarSVG('#484848', '#B0B0B0', '#C8C8C8', '#686868', SUV) },
-];
-export const CAR_IDS = CAR_TYPES.map(c => c.id);
-export const CAR_TEX = {};
-
-export async function makeCarTextures() {
-  const scale = 3;  // 확대해도 선명하도록 3배 해상도로 굽기
-  await Promise.all(CAR_TYPES.map(async ({ id, svg }) => {
-    const img = new Image();
-    img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
-    await img.decode();
-    const c = document.createElement('canvas');
-    c.width = 58 * scale; c.height = 126 * scale;
-    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-    CAR_TEX[id] = new Texture({ source: new CanvasSource({ resource: c, resolution: scale }) });
-  }));
+// ── 선물 상자 (장난감 통 고르기) ─────────────────────────────
+const _gifts = {};
+export function bakeGift(color, ribbon) {
+  const k = color + ribbon;
+  if (_gifts[k]) return _gifts[k];
+  return _gifts[k] = bake(200, 210, (g) => {
+    const shade = (hex, k) => {
+      const n = parseInt(hex.slice(1), 16);
+      const c = [n >> 16 & 255, n >> 8 & 255, n & 255].map(v => Math.round(k >= 0 ? v + (255 - v) * k : v * (1 + k)));
+      return `rgb(${c[0]},${c[1]},${c[2]})`;
+    };
+    // 그림자
+    g.fillStyle = 'rgba(0,0,0,0.3)';
+    g.beginPath(); g.ellipse(100, 196, 82, 12, 0, 0, Math.PI * 2); g.fill();
+    // 몸통
+    rr(g, 24, 78, 152, 116, 14);
+    const bg = g.createLinearGradient(24, 0, 176, 0);
+    bg.addColorStop(0, shade(color, -0.25)); bg.addColorStop(0.45, shade(color, 0.12)); bg.addColorStop(1, shade(color, -0.3));
+    g.fillStyle = bg; g.fill();
+    // 물방울 무늬
+    g.save(); rr(g, 24, 78, 152, 116, 14); g.clip();
+    g.fillStyle = 'rgba(255,255,255,0.18)';
+    for (let y = 90; y < 194; y += 26) for (let x = 36 + ((y / 26) % 2) * 13; x < 176; x += 26) { g.beginPath(); g.arc(x, y, 5, 0, Math.PI * 2); g.fill(); }
+    g.restore();
+    // 뚜껑
+    rr(g, 14, 56, 172, 34, 10);
+    const lg = g.createLinearGradient(0, 56, 0, 90);
+    lg.addColorStop(0, shade(color, 0.25)); lg.addColorStop(1, shade(color, -0.15));
+    g.fillStyle = lg; g.fill();
+    g.fillStyle = 'rgba(0,0,0,0.18)'; g.fillRect(24, 90, 152, 6);
+    // 리본
+    const rg = g.createLinearGradient(86, 0, 114, 0);
+    rg.addColorStop(0, shade(ribbon, -0.2)); rg.addColorStop(0.5, ribbon); rg.addColorStop(1, shade(ribbon, -0.25));
+    g.fillStyle = rg; g.fillRect(86, 56, 28, 138);
+    g.fillRect(14, 64, 172, 16);
+    // 리본 매듭
+    g.fillStyle = ribbon;
+    [[-1], [1]].forEach(([d]) => {
+      g.beginPath(); g.moveTo(100, 54);
+      g.bezierCurveTo(100 + d * 18, 6, 100 + d * 70, 14, 100 + d * 40, 52);
+      g.closePath(); g.fill();
+      g.strokeStyle = shade(ribbon, -0.3); g.lineWidth = 2; g.stroke();
+    });
+    g.beginPath(); g.arc(100, 54, 11, 0, Math.PI * 2); g.fillStyle = shade(ribbon, -0.1); g.fill();
+    // 광택
+    g.fillStyle = 'rgba(255,255,255,0.25)';
+    rr(g, 32, 84, 40, 100, 10); g.fill();
+  });
 }

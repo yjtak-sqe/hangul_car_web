@@ -1,7 +1,8 @@
 import { Container, Sprite, Rectangle, Graphics } from 'pixi.js';
 import { Scene } from './scene.js';
 import { DW, state, save } from '../config.js';
-import { THEMES, bakePanel, CAR_IDS } from '../art.js';
+import { THEMES, bakePanel } from '../art.js';
+import { randomVehicle } from '../vehicles.js';
 import { CHAR_GROUPS, getCharDef } from '../data.js';
 import { carCount } from '../strokes.js';
 import { Ease } from '../tween.js';
@@ -55,7 +56,7 @@ export class MenuScene extends Scene {
     this.view.addChild(c);
 
     // 제목 옆 자동차 (달려 들어옴)
-    const car = new CarView('red', { lights: theme.id === 'night' });
+    const car = new CarView('coupe:0', { lights: theme.id === 'night' });
     car.setLength(96);
     car.angle = -90;
     car.position.set(-200, 122);
@@ -208,7 +209,7 @@ export class MenuScene extends Scene {
       const chipBg = new Graphics().roundRect(-40, -15, 80, 30, 15)
         .fill({ color: dark ? 0x0a1230 : 0x1d3f9e, alpha: dark ? 0.75 : 0.12 });
       chip.addChild(chipBg);
-      const mini = new CarView(CAR_IDS[idx % CAR_IDS.length]); mini.setLength(30); mini.angle = -90; mini.x = -16;
+      const mini = new CarView(randomVehicle('city')); mini.setLength(30); mini.angle = -90; mini.x = -16;
       mini.shadow.visible = false;
       chip.addChild(mini);
       const cnt = label(`${carCount(chr)}`, 22, dark ? 0xcfe2ff : 0x1d3f9e);

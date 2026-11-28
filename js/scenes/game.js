@@ -1,9 +1,11 @@
-import { Container, Sprite, Graphics } from 'pixi.js';
+import { Container, Sprite, Graphics, Rectangle } from 'pixi.js';
 import { Scene } from './scene.js';
 import { DW, DH, state } from '../config.js';
-import { THEMES, TEX, CAR_IDS, bakeToyBox, bakePanel } from '../art.js';
+import { THEMES, TEX, bakeToyBox, bakePanel, bakeGift } from '../art.js';
+import { randomVehicles, vehicleInfo } from '../vehicles.js';
 import { CHAR_GROUPS } from '../data.js';
 import { buildLayout, GLYPH_S } from '../strokes.js';
+import { bakeParkingLot } from '../lot.js';
 import { Ease } from '../tween.js';
 import { Button, BTN, label, speakerIcon, checkIcon, glowSprite } from '../ui.js';
 import { CarView, Particles } from '../fx.js';
@@ -34,7 +36,7 @@ export class GameScene extends Scene {
 
     this.layers = {
       lot: new Container(), slots: new Container(), hint: new Container(), cars: new Container(),
-      box: new Container(), ui: new Container(), drag: new Container(), fx: new Container(), top: new Container(),
+      box: new Container(), pick: new Container(), ui: new Container(), drag: new Container(), fx: new Container(), top: new Container(),
     };
     Object.values(this.layers).forEach(l => this.view.addChild(l));
     this.particles = new Particles(this.app, this.layers.fx);
@@ -73,29 +75,22 @@ export class GameScene extends Scene {
     const ox = cx - (b.x0 + gw / 2), oy = cy - (b.y0 + gh / 2);
     const night = this.night;
 
-    // 글자 크기에 딱 맞는 유리판(광장)
-    const pw = Math.round(gw + pad * 2), ph = Math.round(gh + pad * 2);
-    const plaza = new Sprite(bakePanel(pw, ph, night
-      ? { r: 36, top: 'rgba(40,60,120,0.5)', bottom: 'rgba(15,25,60,0.55)', border: 'rgba(160,190,255,0.5)', borderW: 3, shadow: 0.35, shadowY: 12, blur: 24, gloss: 0.12 }
-      : { r: 36, top: 'rgba(255,255,255,0.32)', bottom: 'rgba(255,255,255,0.14)', border: 'rgba(255,255,255,0.75)', borderW: 3, shadow: 0.25, shadowY: 12, blur: 24, gloss: 0.25 }).tex);
-    plaza.anchor.set(0.5);
-    plaza.position.set(cx, cy);
-    this.layers.lot.addChild(plaza);
-
-    // 획 모양 도로: 그림자 → 연석 → 아스팔트 → 가운데 점선
-    const trace = (g, dx = 0, dy = 0) => {
-      for (const r of lay.roads) {
-        r.pts.forEach(([x, y], i) => (i ? g.lineTo(ox + x + dx, oy + y + dy) : g.moveTo(ox + x + dx, oy + y + dy)));
-        if (r.closed) g.closePath();
-      }
-      return g;
-    };
+    // 잔디 광장 + 글자 모양 도로 + 주차선 (한 장으로 구움)
     const roadW = d * 0.86;
-    const shadow = trace(new Graphics(), 4, 9).stroke({ width: roadW + 14, color: 0x000000, alpha: 0.28, cap: 'round', join: 'round' });
-    const curb = trace(new Graphics()).stroke({ width: roadW + 12, color: night ? 0x6a7184 : 0xdfe3ea, cap: 'round', join: 'round' });
-    const asphalt = trace(new Graphics()).stroke({ width: roadW, color: 0x3b3e45, cap: 'round', join: 'round' });
-    const shine = trace(new Graphics(), 0, -roadW * 0.18).stroke({ width: roadW * 0.3, color: 0xffffff, alpha: 0.05, cap: 'round', join: 'round' });
-    this.layers.lot.addChild(shadow, curb, asphalt, shine);
+    const lot = bakeParkingLot(lay, this.theme, pad, roadW);
+    const lotSp = new Sprite(lot.tex);
+    lotSp.position.set(ox + lot.x, oy + lot.y);
+    this.layers.lot.addChild(lotSp);
+    const pw = gw + pad * 2;
+    // 밤: 가로등 불빛
+    if (night) {
+      lot.lamps.forEach((l, i) => {
+        const gl = glowSprite(0xffe9a8, 1.5, 0.55);
+        gl.position.set(ox + l.hx, oy + l.hy);
+        this.layers.lot.addChild(gl);
+        this.tw(gl, { alpha: 0.4 }, { duration: 1400 + i * 120, yoyo: true, repeat: -1, ease: Ease.inOutSine });
+      });
+    }
 
     lay.slots.forEach(sl => this.slots.push({ x: ox + sl.x, y: oy + sl.y, angle: sl.angle, cs: sl.cs }));
     this.cs = d;
@@ -140,15 +135,7 @@ export class GameScene extends Scene {
     g.angle = s.angle;
     const cs = s.cs;
     if (!s.car) {
-      const sw = cs * 0.52, sh = cs * 0.94;
-      const x = -sw / 2, y = -sh / 2;
-      g.roundRect(x, y, sw, sh, 5).fill({ color: 0x1c1e22, alpha: 0.7 });
-      const lw = Math.max(2, cs * 0.035);
-      g.roundRect(x, y + 3, lw, sh - 6, lw / 2).fill({ color: 0xffffff, alpha: 0.85 });
-      g.roundRect(x + sw - lw, y + 3, lw, sh - 6, lw / 2).fill({ color: 0xffffff, alpha: 0.85 });
-      const a = sw * 0.26;
-      g.moveTo(-a, a * 0.5).lineTo(0, -a * 0.5).lineTo(a, a * 0.5)
-        .stroke({ width: Math.max(2.5, cs * 0.045), color: 0xffffff, alpha: 0.3, cap: 'round', join: 'round' });
+      // 빈 칸: 주차선은 바닥 텍스처에 그려져 있음
     } else {
       const sw = cs * 0.6, sh = cs * 1.0;
       g.roundRect(-sw / 2, -sh / 2, sw, sh, 10).fill({ color: 0x2bd96b, alpha: 0.3 });
@@ -185,27 +172,180 @@ export class GameScene extends Scene {
     pt.position.set(plate.x, plate.y);
     this.layers.box.addChild(pt);
 
-    const count = Math.max(this.total, 14);
-    const rows = Math.ceil(count / 2);
-    const top = BOX.y + 40, bottom = BOX.y + BOX.h - 18;
+    // 남은 자동차 수
+    const cp = new Sprite(bakePanel(176, 40, { r: 20, top: '#3b2414', bottom: '#2a170b', border: '#f2d6a2', borderW: 2.5,
+      shadow: 0.3, shadowY: 3, blur: 6, gloss: 0.15 }).tex);
+    cp.anchor.set(0.5);
+    cp.position.set(BOX.x + BOX.w / 2, BOX.y + BOX.h - 2);
+    this.layers.box.addChild(cp);
+    this.boxCount = label('자동차 0대', 22, 0xffe9b8, { shadow: false });
+    this.boxCount.position.set(cp.x, cp.y);
+    this.layers.box.addChild(this.boxCount);
+
+    // 보이는 칸 14개 (2열 × 7줄), 나머지는 통 속에 (stock)
+    const rows = 7;
+    const top = BOX.y + 34, bottom = BOX.y + BOX.h - 30;
     const sp = (bottom - top) / rows;
-    this.boxLen = Math.min(86, ((sp - 6) / 58) * 126);
-    const types = shuffle([...CAR_IDS]);
+    this.boxLen = 86;
     this.boxSlots = [];
-    for (let i = 0; i < count; i++) {
+    for (let i = 0; i < rows * 2; i++) {
       const col = i % 2, row = Math.floor(i / 2);
-      const x = BOX.x + (col === 0 ? BOX.w * 0.28 : BOX.w * 0.72);
-      const y = top + row * sp + sp / 2;
-      const car = this._newCar(types[i % types.length], false);
-      car.setLength(this.boxLen);
-      car.angle = 90;
-      car.position.set(x, y);
-      this.layers.box.addChild(car);
-      // 통에서 하나씩 튀어나오며 등장
-      car.alpha = 0;
-      this.tw(car, { alpha: 1 }, { duration: 200, delay: 500 + i * 30 });
-      this.boxSlots.push({ x, y, car });
+      this.boxSlots.push({ x: BOX.x + (col === 0 ? BOX.w * 0.28 : BOX.w * 0.72), y: top + row * sp + sp / 2, car: null });
     }
+    this.stock = [];
+    this._updateBoxCount();
+
+    if (this.params.keepBox && state.boxTheme) this._fillBox(state.boxTheme, 300);
+    else this._boxPicker();
+  }
+
+  _stockSize() { return Math.min(80, this.total + Math.max(6, Math.ceil(this.total * 0.35))); }
+
+  _fillBox(theme, delay = 0) {
+    state.boxTheme = theme;
+    this.stock = randomVehicles(this._stockSize(), theme, theme === 'fun' ? 0.08 : 0.04);
+    this._updateBoxCount();
+    this.boxSlots.forEach((bs, i) => this.wait(delay + i * 70).then(() => this._popInto(bs)));
+  }
+
+  /** 통 속에서 한 대를 뽑아 빈 칸에 올림 */
+  _popInto(bs) {
+    if (this.dead || bs.car || !this.stock.length) return;
+    const id = this.stock.shift();
+    const car = new CarView(id);
+    car.angle = 90;
+    car.position.set(bs.x, bs.y);
+    car.setLength(1);
+    this.layers.box.addChild(car);
+    bs.car = car;
+    const o = { k: 0 };
+    this.tw(o, { k: 1 }, { duration: 420, ease: Ease.outBackBig, onUpdate: () => { if (!car.destroyed && car.parent === this.layers.box) car.setLength(Math.max(1, this.boxLen * o.k)); } });
+    sfx.pop();
+    if (car.rare) {
+      this.particles.burst(bs.x, bs.y, { n: 18, speed: 260, size: 0.6, colors: [0xffe066, 0xffffff, 0xffb300] });
+      this._toast('✨ 황금 자동차가 나왔어요!', bs.x - 240, bs.y);
+      sfx.rare();
+    } else {
+      this.particles.burst(bs.x, bs.y, { n: 6, speed: 120, size: 0.32 });
+    }
+    this._updateBoxCount();
+  }
+
+  _refillLater(bs) { this.wait(380).then(() => this._popInto(bs)); }
+
+  _updateBoxCount() {
+    const n = this.stock.length + this.boxSlots.filter(b => b.car).length;
+    this.boxCount.text = `자동차 ${n}대`;
+  }
+
+  _toast(text, x, y) {
+    const c = new Container();
+    const t = label(text, 26, 0x5a3a00, { shadow: false });
+    const bg = new Sprite(bakePanel(Math.ceil(t.width) + 40, 52, { r: 26, top: '#fffbe6', bottom: '#ffe9a8', border: '#ffc93c', borderW: 3,
+      shadow: 0.35, shadowY: 5, blur: 10, gloss: 0.5 }).tex);
+    bg.anchor.set(0.5);
+    c.addChild(bg, t);
+    c.position.set(Math.max(180, Math.min(DW - 200, x)), y);
+    c.scale.set(0.3);
+    this.layers.top.addChild(c);
+    this.tw(c.scale, { x: 1, y: 1 }, { duration: 420, ease: Ease.outBackBig });
+    this.tw(c, { y: y - 30, alpha: 0 }, { duration: 600, delay: 1500 }).done.then(() => !c.destroyed && c.destroy({ children: true }));
+  }
+
+  // ── 시작할 때 선물 상자 고르기 ──
+  _boxPicker() {
+    this.picking = true;
+    const c = new Container();
+    this.layers.pick.addChild(c);      // 메뉴 버튼(ui)은 위에 남겨 둠
+    const dim = new Graphics().rect(-400, -400, DW + 800, DH + 800).fill({ color: 0x050a1e, alpha: 0.55 });
+    dim.eventMode = 'static';
+    dim.on('pointerdown', e => e.stopPropagation());
+    c.addChild(dim);
+    dim.alpha = 0;
+    this.tw(dim, { alpha: 1 }, { duration: 250 });
+
+    const title = label('선물 상자를 하나 골라 보세요!', 44, 0xffffff, { stroke: 0x1d2a66, strokeW: 9, shadow: true, shadowA: 0.5, shadowD: 5 });
+    title.position.set(DW / 2, 200);
+    c.addChild(title);
+    title.alpha = 0;
+    this.tw(title, { alpha: 1 }, { duration: 300, delay: 150 });
+
+    const BOXES = [
+      { theme: 'city', name: '씽씽 도시 자동차', color: '#ff5c7a', ribbon: '#ffe066' },
+      { theme: 'work', name: '출동! 일하는 자동차', color: '#3e8bff', ribbon: '#ffffff' },
+      { theme: 'fun', name: '깜짝 특별 자동차', color: '#2ec27e', ribbon: '#ff9fd0' },
+    ];
+    let chosen = false;
+    const gifts = BOXES.map((bx, i) => {
+      const g = new Container();
+      g.position.set(DW / 2 + (i - 1) * 280, 470);
+      const glow = glowSprite(0xfff1b0, 2.4, 0.0);
+      g.addChild(glow);
+      const sp = new Sprite(bakeGift(bx.color, bx.ribbon));
+      sp.anchor.set(0.5, 0.55);
+      g.addChild(sp);
+      const q = label('?', 64, 0xffffff, { stroke: 0x000000, strokeW: 0, shadow: true, shadowA: 0.35, shadowD: 3 });
+      q.position.set(0, 22);
+      g.addChild(q);
+      g.eventMode = 'static'; g.cursor = 'pointer';
+      g.hitArea = new Rectangle(-100, -110, 200, 220);
+      g.scale.set(0);
+      this.tw(g.scale, { x: 1, y: 1 }, { duration: 520, delay: 200 + i * 120, ease: Ease.outBackBig });
+      this.tw(sp, { rotation: 0.06 }, { duration: 520 + i * 60, yoyo: true, repeat: -1, ease: Ease.inOutSine, delay: i * 150 });
+      g.on('pointerover', () => { if (!chosen) this.tw(glow, { alpha: 0.6 }, { duration: 200 }); });
+      g.on('pointerout', () => { if (!chosen) this.tw(glow, { alpha: 0 }, { duration: 200 }); });
+      g.on('pointerdown', e => { e.stopPropagation(); unlockAudio(); });
+      g.on('pointertap', e => {
+        e.stopPropagation();
+        if (chosen) return;
+        chosen = true;
+        this._openGift(c, gifts, i, bx, sp, q, glow, title);
+      });
+      c.addChild(g);
+      return g;
+    });
+  }
+
+  async _openGift(c, gifts, i, bx, sp, q, glow, title) {
+    sfx.click();
+    gifts.forEach((g, k) => { if (k !== i) this.tw(g, { alpha: 0 }, { duration: 250 }); });
+    this.tw(title, { alpha: 0 }, { duration: 200 });
+    const g = gifts[i];
+    this.world.tweens.killOf(sp);
+    this.tw(g, { x: DW / 2, y: DH / 2 + 10 }, { duration: 420, ease: Ease.outCubic });
+    this.tw(g.scale, { x: 1.35, y: 1.35 }, { duration: 420, ease: Ease.outBack });
+    this.tw(glow, { alpha: 0.9 }, { duration: 300 });
+    await this.wait(440);
+    // 흔들흔들
+    for (let k = 0; k < 3; k++) {
+      sfx.pick();
+      await this.tw(sp, { rotation: k % 2 ? -0.18 : 0.18 }, { duration: 110 }).done;
+    }
+    await this.tw(sp, { rotation: 0 }, { duration: 90 }).done;
+    if (this.dead) return;
+    // 펑!
+    sfx.win();
+    sp.visible = false; q.visible = false;
+    this.particles.burst(DW / 2, DH / 2, { n: 26, speed: 420, size: 0.8, colors: [0xffffff, 0xffe066, 0xff9fd0, 0x8ef0ff] });
+    this.particles.confetti(DW, { n: 60 });
+    const name = label(bx.name, 56, 0xffffff, { stroke: 0x1d2a66, strokeW: 10, shadow: true, shadowA: 0.5, shadowD: 6 });
+    name.position.set(DW / 2, DH / 2 - 10);
+    name.scale.set(0.3);
+    c.addChild(name);
+    this.tw(name.scale, { x: 1, y: 1 }, { duration: 600, ease: Ease.outElastic });
+    // 미리 보기 자동차 3대가 통으로 날아감
+    randomVehicles(3, bx.theme).forEach((id, k) => {
+      const car = new CarView(id); car.setLength(110); car.angle = -90 + (k - 1) * 20;
+      car.position.set(DW / 2 + (k - 1) * 130, DH / 2 + 90);
+      c.addChild(car);
+      this.tw(car, { x: BOX.x + BOX.w / 2, y: BOX.y + 120 + k * 120, angle: 90, alpha: 0.2 }, { duration: 650, delay: 700 + k * 120, ease: Ease.inCubic });
+    });
+    await this.wait(1400);
+    if (this.dead) return;
+    await this.tw(c, { alpha: 0 }, { duration: 300 }).done;
+    c.destroy({ children: true });
+    this.picking = false;
+    this._fillBox(bx.theme, 0);
   }
 
   _newCar(type, lights) {
@@ -279,7 +419,7 @@ export class GameScene extends Scene {
         onTap: () => {
           if (this.won || i === state.wordIdx) return;
           state.wordIdx = i;
-          this.world.goto(GameScene, { ch: word[i], wordMode: true });
+          this.world.goto(GameScene, { ch: word[i], wordMode: true, keepBox: true });
         },
       });
       t.position.set(sx + i * (tw + gap) + tw / 2, 48);
@@ -307,7 +447,7 @@ export class GameScene extends Scene {
 
   _down(e) {
     unlockAudio();
-    if (this.won || this.world.busy) return;
+    if (this.won || this.picking || this.world.busy) return;
     const p = this.local(e);
     if (this.held) {
       // 탭-탭 방식: 두 번째 탭에 내려놓기
@@ -334,6 +474,8 @@ export class GameScene extends Scene {
       if (!best) return;
       const car = best.car; best.car = null;
       this._hold(car, p, best);
+      this._refillLater(best);
+      this._updateBoxCount();
       return;
     }
     // 이미 주차된 차 다시 빼기
@@ -364,6 +506,7 @@ export class GameScene extends Scene {
     if (gp) car.position.copyFrom(this.layers.drag.toLocal(gp));
     car.alpha = 1;
     this.held = { car, origin, start: { x: p.x, y: p.y }, moved: false, fresh: true, target: null, px: p.x, py: p.y };
+    this._nameTag(vehicleInfo(car.type).name, car.rare);
     const len0 = car.len;
     const o = { k: 0 };
     this.tw(o, { k: 1 }, {
@@ -371,6 +514,24 @@ export class GameScene extends Scene {
       onUpdate: () => { if (!car.destroyed) { car.setLength(len0 + (112 - len0) * o.k); car.setLift(o.k); } },
     });
     sfx.pick();
+  }
+
+  _nameTag(text, rare) {
+    if (!this.tag) {
+      this.tag = new Container();
+      this.tagText = label('', 22, 0x1d2a66, { shadow: false });
+      this.tagBg = new Graphics();
+      this.tag.addChild(this.tagBg, this.tagText);
+      this.layers.fx.addChild(this.tag);
+    }
+    this.tagText.text = text;
+    const w = this.tagText.width + 28;
+    this.tagBg.clear().roundRect(-w / 2, -19, w, 38, 19).fill({ color: rare ? 0xffe066 : 0xffffff, alpha: 0.95 })
+      .roundRect(-w / 2, -19, w, 38, 19).stroke({ width: 2.5, color: rare ? 0xffb300 : 0x7fa8ff });
+    this.world.tweens.killOf(this.tag);
+    this.tag.alpha = 1;
+    this.tag.visible = true;
+    this.tw(this.tag, { alpha: 0 }, { duration: 400, delay: 1400 });
   }
 
   _move(e) {
@@ -404,6 +565,7 @@ export class GameScene extends Scene {
     this.held = null;
     this.target.visible = false;
     this.targetGlow.visible = false;
+    if (this.tag) this.tag.visible = false;
     const car = h.car;
     if (this._inBox(p)) { this._returnToBox(car, h.origin); return; }
     const s = this._findTarget(p.x, p.y);
@@ -420,18 +582,28 @@ export class GameScene extends Scene {
   }
 
   _returnToBox(car, origin) {
-    let slot = origin && !origin.car ? origin : this.boxSlots.find(b => !b.car);
-    if (!slot) { slot = this.boxSlots[0]; }
-    slot.car = car;
-    this.layers.box.addChild(car);
+    const slot = origin && !origin.car ? origin : this.boxSlots.find(b => !b.car);
     const len0 = car.len, o = { k: 0 };
     const a0 = car.angle, a1 = a0 + angDiff(a0, 90);
+    this.layers.box.addChild(car);
+    if (!slot) {
+      // 보이는 칸이 다 찼으면 통 속으로 쏙
+      this.stock.unshift(car.type);
+      this.tw(car, { x: BOX.x + BOX.w / 2, y: BOX.y + BOX.h * 0.5, alpha: 0 }, { duration: 280, ease: Ease.inCubic })
+        .done.then(() => !car.destroyed && car.destroy({ children: true }));
+      this._updateBoxCount();
+      sfx.drop();
+      return;
+    }
+    slot.car = car;
     this.tw(car, { x: slot.x, y: slot.y }, { duration: 260, ease: Ease.outBack });
     this.tw(o, { k: 1 }, {
       duration: 260, onUpdate: () => {
+        if (car.destroyed) return;
         car.setLength(len0 + (this.boxLen - len0) * o.k); car.setLift(1 - o.k); car.angle = a0 + (a1 - a0) * o.k;
       },
     });
+    this._updateBoxCount();
     sfx.drop();
   }
 
@@ -469,8 +641,9 @@ export class GameScene extends Scene {
     if (this.night) for (const s of this.slots) if (s.car) s.car.tickSiren(this.time * 1000);
 
     const h = this.held;
-    if (!h || h.car.destroyed) return;
+    if (!h || h.car.destroyed) { if (this.tag) this.tag.visible = this.tag.alpha > 0.01 && !!h; return; }
     const car = h.car;
+    if (this.tag) this.tag.position.set(car.x, car.y - 78);
     // 손가락을 부드럽게 따라가기
     const k = 1 - Math.exp(-dt * 22);
     car.x += (h.px - car.x) * k;
@@ -610,7 +783,7 @@ export class GameScene extends Scene {
       btn('다음 글자 ▶', BTN.blue, 120, 150, () => {
         if (advanced) return; advanced = true;
         state.wordIdx++;
-        go(GameScene, { ch: next, wordMode: true });
+        go(GameScene, { ch: next, wordMode: true, keepBox: true });
       });
     } else {
       addText('완성! 잘했어요!', 42, 0x5a3a00, -ph / 2 + 70);
