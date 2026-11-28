@@ -2976,3 +2976,19 @@ export function vehicleTexture(id) {
   TEXCACHE.set(id, t);
   return t;
 }
+
+/** 엔진 소리 종류 */
+const ENGINE_KIND = {
+  ev: ['ev', 'smart', 'tram', 'train', 'golfcart', 'steeltruck', 'bubble', 'zamboni', 'tug', 'mini4wd', 'minitrain', 'shinkansen'],
+  sport: ['coupe', 'convertible', 'f1', 'kart', 'muscle', 'rally', 'hyper', 'supercar2', 'hotrod', 'roadster', 'interceptor', 'silhouette', 'lemans', 'sixwheel', 'popup', 'superSUV', 'safetycar', 'buggy'],
+  moto: ['moto', 'scooter', 'policebike', 'atv', 'snowmobile', 'tuktuk', 'cargobike', 'mower'],
+  jet: ['jet', 'airliner', 'fighter', 'bluejet'],
+  heli: ['heli', 'doctorheli'],
+};
+const KIND_OF = {};
+for (const [k, list] of Object.entries(ENGINE_KIND)) for (const t of list) KIND_OF[t] = k;
+export function engineKind(id) {
+  const type = vehicleInfo(id).type;
+  if (KIND_OF[type]) return KIND_OF[type];
+  return (T[type].size ?? SIZE[type] ?? 1) >= 1.04 || T[type].W >= 64 ? 'big' : 'car';
+}

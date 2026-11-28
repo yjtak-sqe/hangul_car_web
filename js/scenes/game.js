@@ -2,14 +2,14 @@ import { Container, Sprite, Graphics, Rectangle } from 'pixi.js';
 import { Scene } from './scene.js';
 import { DW, DH, state, save } from '../config.js';
 import { THEMES, TEX, bakeToyBox, bakePanel, bakeGift } from '../art.js';
-import { randomVehicles, vehicleInfo, BUNDLES } from '../vehicles.js';
+import { randomVehicles, vehicleInfo, BUNDLES, engineKind } from '../vehicles.js';
 import { CHAR_GROUPS, LANGS } from '../data.js';
 import { buildLayout, GLYPH_S } from '../strokes.js';
 import { bakeParkingLot } from '../lot.js';
 import { Ease } from '../tween.js';
 import { Button, BTN, label, speakerIcon, checkIcon, glowSprite, musicIcon } from '../ui.js';
 import { CarView, Particles } from '../fx.js';
-import { playBgm, stopBgm, speak, preloadSpeech, sfx, unlockAudio, isMusicOn, setMusic } from '../audio.js';
+import { playBgm, stopBgm, speak, preloadSpeech, sfx, unlockAudio, isMusicOn, setMusic, engine } from '../audio.js';
 import { MenuScene } from './menu.js';
 
 // 배치 영역 (설계 좌표)
@@ -69,6 +69,7 @@ export class GameScene extends Scene {
 
   onDestroy() {
     stopBgm();
+    engine.stop(true);
     this.particles.destroy();
   }
 
@@ -612,7 +613,11 @@ export class GameScene extends Scene {
     if (gp) car.position.copyFrom(this.layers.drag.toLocal(gp));
     car.alpha = 1;
     this.held = { car, origin, start: { x: p.x, y: p.y }, moved: false, fresh: true, target: null, px: p.x, py: p.y };
-    this._nameTag(vehicleInfo(car.type).name, car.rare);
+    const info = vehicleInfo(car.type);
+    this._nameTag(info.name, car.rare);
+    speak(info.name);                       // '빨간 세단' 처럼 색깔과 이름을 말해 주기
+    engine.start(engineKind(car.type));     // 옮기는 동안 부릉부릉
+    this.held.lx = car.x; this.held.ly = car.y;
     const len0 = car.len;
     const o = { k: 0 };
     this.tw(o, { k: 1 }, {
@@ -669,6 +674,7 @@ export class GameScene extends Scene {
     const h = this.held;
     if (!h) return;
     this.held = null;
+    engine.stop();
     this.target.visible = false;
     this.targetGlow.visible = false;
     if (this.tag) this.tag.visible = false;
@@ -757,6 +763,9 @@ export class GameScene extends Scene {
     const k = 1 - Math.exp(-dt * 22);
     car.x += (h.px - car.x) * k;
     car.y += (h.py - car.y) * k;
+    const sp = Math.hypot(car.x - h.lx, car.y - h.ly) / Math.max(dt, 0.001);
+    h.lx = car.x; h.ly = car.y;
+    engine.setSpeed(sp / 1400);
     const t = this._findTarget(h.px - this.field.x, h.py - this.field.y);
     const goal = t ? t.angle : car.angle;
     car.angle += angDiff(car.angle, goal) * Math.min(1, dt * 14);

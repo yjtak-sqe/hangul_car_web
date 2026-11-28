@@ -157,6 +157,9 @@ function pathsFor(text, lang) {
   const key = lang === 'en' ? (text.length === 1 ? text.toUpperCase() : text.toLowerCase()) : text;
   if (table[key]) return [table[key]];
   if (lang === 'ko' && !/\s/.test(key) && key.length <= 4 && [...key].every(c => table[c])) return [...key].map(c => table[c]);
+  // '빨간 세단' 처럼 띄어 쓴 말: 낱말마다 파일이 있으면 이어서
+  const words = key.split(/\s+/);
+  if (words.length > 1 && words.every(w => table[w])) return words.map(w => table[w]);
   return null;
 }
 
@@ -203,7 +206,7 @@ async function speakFile(text, lang) {
     const src = ctx.createBufferSource();
     src.buffer = b; src.connect(voiceGain); src.start(t);
     voiceNodes.push(src);
-    t += b.duration + (bufs.length > 1 ? 0.04 : 0);
+    t += b.duration + (bufs.length > 1 ? 0.03 : 0);
   }
   return true;
 }
@@ -295,5 +298,72 @@ export const sfx = {
     [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((f, i) =>
       tone(f, { at: i * 0.11, dur: 0.35, type: 'triangle', vol: 0.7 }));
     tone(1568, { at: 0.6, dur: 0.6, type: 'sine', vol: 0.5 });
+  },
+};
+
+// ── 자동차 엔진 소리 (집어서 옮기는 동안) ─────────────────────
+// 톱니파 두 개 + 털털거리는 떨림 + 낮은 통과 필터. 빨리 움직일수록 회전수가 올라간다.
+// kind: car · sport · big · moto · ev(전기 윙 소리) · jet · heli
+const ENGINE = {
+  car:   { f: 52, wave: 'sawtooth', cut: 520, putt: 0.45, vol: 0.16 },
+  sport: { f: 78, wave: 'sawtooth', cut: 900, putt: 0.35, vol: 0.15 },
+  big:   { f: 34, wave: 'sawtooth', cut: 380, putt: 0.6, vol: 0.2 },
+  moto:  { f: 92, wave: 'square', cut: 1100, putt: 0.55, vol: 0.1 },
+  ev:    { f: 340, wave: 'sine', cut: 2400, putt: 0, vol: 0.06 },
+  jet:   { f: 0, noise: true, cut: 900, putt: 0, vol: 0.22 },
+  heli:  { f: 40, wave: 'sawtooth', cut: 300, putt: 0.9, chop: 11, vol: 0.2 },
+};
+let eng = null;
+function noiseBuf() {
+  if (noiseBuf.b) return noiseBuf.b;
+  const b = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate), d = b.getChannelData(0);
+  for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  return (noiseBuf.b = b);
+}
+export const engine = {
+  start(kind = 'car') {
+    if (!ctx) return;
+    this.stop(true);
+    const P = ENGINE[kind] || ENGINE.car, t = ctx.currentTime;
+    const out = ctx.createGain(); out.gain.setValueAtTime(0.0001, t); out.gain.exponentialRampToValueAtTime(P.vol, t + 0.12);
+    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = P.cut; lp.Q.value = 2;
+    const am = ctx.createGain(); am.gain.value = 1;
+    am.connect(lp); lp.connect(out); out.connect(master);
+    const nodes = [];
+    if (P.noise) {
+      const n = ctx.createBufferSource(); n.buffer = noiseBuf(); n.loop = true; n.connect(am); n.start(); nodes.push(n);
+    } else {
+      for (const [mul, g] of [[1, 1], [2.01, 0.45], [0.5, 0.6]]) {
+        const o = ctx.createOscillator(); o.type = P.wave; o.frequency.value = P.f * mul;
+        const gg = ctx.createGain(); gg.gain.value = g; o.connect(gg); gg.connect(am); o.start(); nodes.push(o);
+      }
+    }
+    let lfo = null;
+    if (P.putt) {   // 부릉부릉 떨림: 음량을 빠르게 흔든다
+      lfo = ctx.createOscillator(); lfo.type = P.chop ? 'square' : 'sine'; lfo.frequency.value = P.chop || P.f / 3;
+      const depth = ctx.createGain(); depth.gain.value = P.putt * 0.5; lfo.connect(depth); depth.connect(am.gain); lfo.start(); nodes.push(lfo);
+      am.gain.value = 1 - P.putt * 0.5;
+    }
+    eng = { P, out, lp, nodes, lfo, rpm: 0 };
+  },
+  /** v: 0(멈춤) ~ 1(아주 빠름) */
+  setSpeed(v) {
+    if (!eng || !ctx) return;
+    v = Math.max(0, Math.min(1, v));
+    eng.rpm += (v - eng.rpm) * 0.15;
+    const r = eng.rpm, t = ctx.currentTime, P = eng.P;
+    const k = 1 + r * 1.3;
+    if (!P.noise) eng.nodes.slice(0, 3).forEach((o, i) => o.frequency.setTargetAtTime(P.f * [1, 2.01, 0.5][i] * k, t, 0.05));
+    if (eng.lfo && !P.chop) eng.lfo.frequency.setTargetAtTime(P.f / 3 * k, t, 0.05);
+    eng.lp.frequency.setTargetAtTime(P.cut * (1 + r * 1.6), t, 0.05);
+    eng.out.gain.setTargetAtTime(P.vol * (0.55 + r * 0.6), t, 0.06);
+  },
+  stop(now = false) {
+    if (!eng || !ctx) return;
+    const e = eng; eng = null;
+    const t = ctx.currentTime, d = now ? 0.03 : 0.35;
+    e.out.gain.cancelScheduledValues(t); e.out.gain.setValueAtTime(Math.max(0.0001, e.out.gain.value), t);
+    e.out.gain.exponentialRampToValueAtTime(0.0001, t + d);
+    e.nodes.forEach(n => { try { n.stop(t + d + 0.02); } catch {} });
   },
 };
