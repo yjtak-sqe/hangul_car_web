@@ -1,0 +1,37 @@
+# 자동차 주차 한글 🚗
+
+장난감 통에서 자동차를 꺼내 글자 모양 주차장에 주차하며 한글 자모를 익히는 아이용 웹 게임입니다.
+
+- 플레이: https://yjtak-sqe.github.io/hangul_car_web/
+- 예전(Phaser) 버전: https://yjtak-sqe.github.io/hangul_car_web/classic/
+
+## 구조
+
+빌드 도구 없이 바로 열리는 정적 사이트입니다. PixiJS v8은 `lib/`에 들어 있습니다.
+
+| 경로 | 내용 |
+|---|---|
+| `index.html`, `css/style.css` | 페이지 뼈대, 단어 입력 카드, 로딩 화면 |
+| `js/main.js` | PixiJS 앱 시작, 화면 맞춤(1280×800 설계 좌표), 장면 전환 |
+| `js/scenes/menu.js` | 메뉴: 제목, 낮/저녁/밤, 자음·모음·단어 탭, 글자 카드 |
+| `js/scenes/game.js` | 게임: 주차장, 장난감 통, 끌어다 놓기/탭-탭 조작, 완성 연출 |
+| `js/background.js` | 움직이는 배경 (하늘, 해·달·별, 구름, 도시, 도로의 자동차) |
+| `js/art.js` | Canvas2D로 굽는 그래픽(주차장, 상자, 패널, 자동차 SVG), 테마 색 |
+| `js/fx.js` | 파티클(반짝이, 색종이), 자동차 뷰(그림자, 밤 헤드라이트) |
+| `js/data.js` | 자모 주차 경로, 음절 자모 분해 |
+| `js/audio.js` | 배경음악, 음성(MeloTTS → 브라우저 음성), 합성 효과음 |
+| `classic/` | 이전 Phaser 버전 |
+
+## 로컬 실행
+
+```bash
+python3 -m http.server 8000
+# http://localhost:8000
+```
+
+ES 모듈을 쓰므로 `file://`로 직접 열면 동작하지 않습니다.
+
+## 음성
+
+같은 호스트의 `:8093/tts`(MeloTTS 서버)를 먼저 시도하고, 실패하면 브라우저 내장 음성을 씁니다.
+GitHub Pages에서는 바로 브라우저 음성을 쓰며, `?tts=https://주소/tts`로 서버를 직접 지정할 수 있습니다.

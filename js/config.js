@@ -1,0 +1,18 @@
+// 설계 해상도: 모든 장면은 1280×800 좌표로 배치하고 화면 크기에 맞춰 확대/축소한다
+export const DW = 1280;
+export const DH = 800;
+
+function load(key, def) {
+  try { const v = localStorage.getItem(key); return v === null ? def : JSON.parse(v); } catch { return def; }
+}
+export function save(key, v) {
+  try { localStorage.setItem(key, JSON.stringify(v)); } catch { /* 저장 불가 환경 무시 */ }
+}
+
+export const state = {
+  theme: load('hangulCar.theme', 0),   // 0=낮 1=저녁 2=밤
+  tab: '자음',
+  word: null,       // 단어 모드: 글자 배열
+  wordIdx: 0,
+  wordDefs: null,
+};
