@@ -3,12 +3,11 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>입체 자동차 견본</title>
+<title>입체감 강화 견본</title>
 <script type="importmap">
 {
  "imports": {
   "pixi.js": "./lib/pixi.min.mjs?v=1.11",
-  "three": "./lib/three.module.min.js",
   "./js/art.js": "./js/art.js?v=1.11",
   "./js/audio.js": "./js/audio.js?v=1.11",
   "./js/background.js": "./js/background.js?v=1.11",
@@ -31,43 +30,39 @@
 <style>
 body { margin:0; font:15px/1.5 "Malgun Gothic",system-ui,sans-serif; color:#fff; background:#1b2f6b; }
 main { max-width:1100px; margin:0 auto; padding:18px; }
-.row { display:flex; gap:28px; flex-wrap:wrap; align-items:flex-end; }
-.lot { background:#5a6068 repeating-linear-gradient(90deg, transparent 0 118px, rgba(255,255,255,.85) 118px 122px); border-radius:14px; padding:24px 30px; }
-figure { margin:0; text-align:center; } figcaption { margin-top:8px; }
-h2 { font-size:18px; margin:22px 0 8px; }
+.row { display:flex; gap:22px; flex-wrap:wrap; align-items:flex-end; }
+.lot { background:#5a6068 repeating-linear-gradient(90deg, transparent 0 128px, rgba(255,255,255,.85) 128px 132px); border-radius:14px; padding:22px 26px; }
+figure { margin:0; text-align:center; } figcaption { margin-top:6px; font-size:14px; }
+h2 { font-size:18px; margin:20px 0 8px; }
 small { color:#b9c8f0; }
 </style>
 </head>
 <body><main>
-<h1>입체 자동차 견본 <small>지금 방식 ↔ 새 방식</small></h1>
-<h2>크게 보기</h2>
+<h1>입체감 강화 견본 <small>같은 그림체, 빛·그림자만 강화</small></h1>
+<h2>경찰차 크게 보기 (왼쪽 지금 · 오른쪽 새것)</h2>
 <div class="row lot" id="big"></div>
-<h2>게임 크기 (주차장에서 보이는 크기, 여러 방향)</h2>
+<h2>게임 크기 (다른 차에 적용하면)</h2>
 <div class="row lot" id="small"></div>
-<p><small>새 방식: three.js 로 진짜 3D 모형을 만들어 위에서 찍은 그림 (금속 광택·반사·그림자). 상표·로고는 넣지 않아요.</small></p>
 </main>
 <script type="module">
-import { vehicleTexture } from './js/vehicles.js';
-const { renderPatrolCar3D } = await import('./js/car3d.js?v=' + Date.now());
-const old = id => vehicleTexture(id).source.resource;
-const t0 = performance.now();
-const neu = renderPatrolCar3D({ px: 640 });
-const ms = Math.round(performance.now() - t0);
-function fig(parent, src, h, cap, rot = 0) {
+const { drawVehicleCanvas } = await import('./js/vehicles.js?s=' + Date.now());
+function fig(parent, src, h, cap) {
   const f = document.createElement('figure');
   const c = document.createElement('canvas');
   const k = h / src.height;
   c.width = Math.round(src.width * k * devicePixelRatio); c.height = Math.round(h * devicePixelRatio);
-  c.style.width = src.width * k + 'px'; c.style.height = h + 'px'; c.style.transform = `rotate(${rot}deg)`;
+  c.style.width = src.width * k + 'px'; c.style.height = h + 'px';
   const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(src, 0, 0, c.width, c.height);
   f.appendChild(c); if (cap) { const fc = document.createElement('figcaption'); fc.textContent = cap; f.appendChild(fc); }
   parent.appendChild(f);
 }
-fig(big, old('police:0'), 420, '지금: 경찰차');
-fig(big, old('interceptor:0'), 420, '지금: 경찰스포츠카');
-fig(big, neu, 420, '새 방식: 경찰스포츠카 (' + ms + 'ms)');
-for (const r of [0, 90, 200]) fig(small, old('interceptor:0'), 74, r ? '' : '지금', r);
-for (const r of [0, 90, 200]) fig(small, neu, 74, r ? '' : '새 방식', r);
-window.RENDER_MS = ms;
+for (const id of ['police:0', 'police:1']) {
+  fig(big, drawVehicleCanvas(id, 1, 4), 400, '지금');
+  fig(big, drawVehicleCanvas(id, 2, 4), 400, '새것');
+}
+for (const id of ['sedan:0', 'suv:6', 'interceptor:0', 'taxi:0', 'sedan:10', 'convertible:2']) {
+  fig(small, drawVehicleCanvas(id, 1), 120, '지금');
+  fig(small, drawVehicleCanvas(id, 2), 120, '새것');
+}
 </script>
 </body></html>

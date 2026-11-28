@@ -6,6 +6,8 @@ import { Texture, CanvasSource } from 'pixi.js';
 export const VEH_LEN = 140;
 const M = 12;          // 그림자 여백
 const RESV = 3;
+/** 그림체: 1 = 지금, 2 = 입체감 강화 (견본) */
+let STYLE = 1;
 
 // ── 색 도우미 ──────────────────────────────────────────────
 function hex2rgb(h) { const n = parseInt(h.slice(1), 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; }
@@ -48,7 +50,9 @@ function rr2(g, x, y, w, h, rt, rf) {
  * 차체 칠하기: 바닥 그림자 → 옆면이 둥글게 말려 내려가는 음영 → 위에서 비치는 빛 → 길쭉한 반사광 → 테두리
  * r: 모서리, rf/rt 로 앞뒤 따로 줄 수 있음
  */
-function paint(g, x, y, w, h, r, color, { shadow = false, metal = false, rf = null, rt = null } = {}) {
+function paint(g, x, y, w, h, r, color, opt = {}) {
+  if (STYLE === 2) return paint2(g, x, y, w, h, r, color, opt);
+  const { shadow = false, metal = false, rf = null, rt = null } = opt;
   const RT = rt ?? r, RF = rf ?? r;
   const path = () => rr2(g, x, y, w, h, RT, RF);
   if (shadow) {
@@ -92,8 +96,88 @@ function paint(g, x, y, w, h, r, color, { shadow = false, metal = false, rf = nu
   path(); g.lineWidth = 1.1; g.strokeStyle = 'rgba(0,0,0,0.5)'; g.stroke();
 }
 
+/**
+ * 입체감 강화판 차체 (STYLE 2)
+ * - 바닥에 닿는 진한 그림자 + 넓게 퍼지는 부드러운 그림자
+ * - 옆으로 말려 내려가는 둥근 단면 + 어깨선(캐릭터 라인) 하이라이트
+ * - 하늘/땅이 비치는 수평선 반사, 가장자리 하늘색 림 라이트
+ */
+function paint2(g, x, y, w, h, r, color, { shadow = false, metal = false, rf = null, rt = null } = {}) {
+  const RT = rt ?? r, RF = rf ?? r;
+  const path = () => rr2(g, x, y, w, h, RT, RF);
+  const lum = (() => { const [a, b, c] = hex2rgb(color); return (a * 0.3 + b * 0.59 + c * 0.11) / 255; })();
+  if (shadow) {
+    g.save();   // 넓고 부드러운 그림자
+    g.shadowColor = 'rgba(0,0,0,0.42)'; g.shadowBlur = 16; g.shadowOffsetX = 4; g.shadowOffsetY = 8;
+    path(); g.fillStyle = 'rgba(0,0,0,0.6)'; g.fill();
+    g.restore();
+    g.save();   // 바닥에 닿는 곳의 진한 그림자
+    g.shadowColor = 'rgba(0,0,0,0.75)'; g.shadowBlur = 4; g.shadowOffsetX = 1.2; g.shadowOffsetY = 2.2;
+    path(); g.fillStyle = shade(color, -0.5); g.fill();
+    g.restore();
+  }
+  // 둥근 단면: 가장자리는 옆면(어둡게), 가운데는 윗면
+  const gr = g.createLinearGradient(x, 0, x + w, 0);
+  gr.addColorStop(0, shade(color, -0.72));
+  gr.addColorStop(0.035, shade(color, -0.5));
+  gr.addColorStop(0.085, shade(color, -0.12));
+  gr.addColorStop(0.11, shade(color, metal ? 0.42 : 0.3));     // 왼쪽 어깨선 (빛 받는 쪽)
+  gr.addColorStop(0.15, shade(color, 0.04));
+  gr.addColorStop(0.42, shade(color, metal ? 0.22 : 0.1));
+  gr.addColorStop(0.7, shade(color, -0.02));
+  gr.addColorStop(0.86, shade(color, -0.12));
+  gr.addColorStop(0.895, shade(color, 0.08));                   // 오른쪽 어깨선 (약하게)
+  gr.addColorStop(0.925, shade(color, -0.42));
+  gr.addColorStop(1, shade(color, -0.78));
+  path(); g.fillStyle = gr; g.fill();
+  g.save(); path(); g.clip();
+  // 앞뒤 끝이 둥글게 내려가는 음영
+  const vg = g.createLinearGradient(0, y, 0, y + h);
+  vg.addColorStop(0, 'rgba(0,0,0,0.42)'); vg.addColorStop(0.045, 'rgba(0,0,0,0.1)'); vg.addColorStop(0.09, 'rgba(0,0,0,0)');
+  vg.addColorStop(0.91, 'rgba(0,0,0,0)'); vg.addColorStop(0.955, 'rgba(0,0,0,0.12)'); vg.addColorStop(1, 'rgba(0,0,0,0.45)');
+  g.fillStyle = vg; g.fillRect(x, y, w, h);
+  // 하늘 반사: 왼쪽 위가 밝고, 오른쪽 아래로 갈수록 땅이 비쳐 어두워짐 (부드러운 수평선)
+  const sky = g.createLinearGradient(x, y, x + w * 0.9, y + h * 0.55);
+  sky.addColorStop(0, `rgba(235,245,255,${metal ? 0.42 : 0.3})`);
+  sky.addColorStop(0.46, 'rgba(235,245,255,0.06)');
+  sky.addColorStop(0.5, 'rgba(20,24,30,0.08)');
+  sky.addColorStop(1, 'rgba(20,24,30,0.2)');
+  g.fillStyle = sky; g.fillRect(x, y, w, h);
+  // 길쭉한 창문형 반사광 (스튜디오 조명)
+  const bx = x + w * 0.27, bw = w * 0.11;
+  const sg = g.createLinearGradient(bx - bw, 0, bx + bw, 0);
+  sg.addColorStop(0, 'rgba(255,255,255,0)'); sg.addColorStop(0.35, `rgba(255,255,255,${metal ? 0.55 : 0.34})`);
+  sg.addColorStop(0.65, `rgba(255,255,255,${metal ? 0.55 : 0.34})`); sg.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = sg; g.fillRect(bx - bw, y + h * 0.1, bw * 2, h * 0.8);
+  // 가장자리 림 라이트 (하늘이 비친 얇은 선)
+  g.restore();
+  rr2(g, x + 0.9, y + 0.9, w - 1.8, h - 1.8, Math.max(0, RT - 0.9), Math.max(0, RF - 0.9));
+  g.lineWidth = 0.9; g.strokeStyle = lum > 0.7 ? 'rgba(170,195,230,0.55)' : 'rgba(200,225,255,0.4)'; g.stroke();
+  path(); g.lineWidth = 1.2; g.strokeStyle = 'rgba(0,0,0,0.62)'; g.stroke();
+}
+
+/** 바퀴 위 펜더 볼록 (STYLE 2): 차체 가장자리에 둥근 빛과 그늘 */
+function fenders(g, W, axles, c, tl = 23) {
+  if (STYLE !== 2) return;
+  for (const ay of axles) for (const side of [0, 1]) {
+    const cx = side ? W - 2 : 2, rx = 7, ry = tl * 0.62;
+    g.save();
+    g.beginPath(); g.ellipse(cx, ay, rx, ry, 0, 0, Math.PI * 2); g.clip();
+    const rg = g.createRadialGradient(cx + (side ? -3 : 3), ay - ry * 0.25, 0.5, cx, ay, ry);
+    rg.addColorStop(0, `rgba(255,255,255,${side ? 0.12 : 0.3})`);
+    rg.addColorStop(0.55, 'rgba(255,255,255,0)');
+    rg.addColorStop(0.8, 'rgba(0,0,0,0.12)');
+    rg.addColorStop(1, 'rgba(0,0,0,0.3)');
+    g.fillStyle = rg; g.fillRect(cx - rx, ay - ry, rx * 2, ry * 2);
+    g.restore();
+  }
+  void c;
+}
+
 /** 진한 색 유리 + 하늘 반사 (실제 차를 위에서 본 느낌) */
-function glass(g, path, x, y, w, h, { light = false } = {}) {
+function glass(g, path, x, y, w, h, opt = {}) {
+  if (STYLE === 2) return glass2(g, path, x, y, w, h, opt);
+  const { light = false } = opt;
   path();
   const gr = g.createLinearGradient(x, y, x + w * 0.4, y + h);
   if (light) { gr.addColorStop(0, '#b9d6ee'); gr.addColorStop(0.5, '#5d87ad'); gr.addColorStop(1, '#2f5376'); }
@@ -111,6 +195,35 @@ function glass(g, path, x, y, w, h, { light = false } = {}) {
   g.fillStyle = tg; g.fillRect(x, y, w, Math.min(4, h * 0.3));
   g.restore();
   path(); g.lineWidth = 0.9; g.strokeStyle = 'rgba(0,0,0,0.6)'; g.stroke();
+}
+
+function glass2(g, path, x, y, w, h, { light = false } = {}) {
+  path();
+  const gr = g.createLinearGradient(x, y, x + w * 0.5, y + h);
+  if (light) { gr.addColorStop(0, '#c9e2f5'); gr.addColorStop(0.5, '#6690b5'); gr.addColorStop(1, '#2c4e70'); }
+  else { gr.addColorStop(0, '#46617c'); gr.addColorStop(0.3, '#1a2a3b'); gr.addColorStop(0.75, '#0b131d'); gr.addColorStop(1, '#152434'); }
+  g.fillStyle = gr; g.fill();
+  g.save(); path(); g.clip();
+  // 안쪽 실내가 어렴풋이 (좌석 두 개)
+  if (!light && h > 30) {
+    g.fillStyle = 'rgba(0,0,0,0.28)';
+    for (const k of [0.3, 0.7]) { rr(g, x + w * k - w * 0.14, y + h * 0.55, w * 0.28, h * 0.22, 4); g.fill(); }
+  }
+  // 하늘이 비친 굽은 반사 (위쪽 밝고 아래로 빠짐)
+  const sk = g.createLinearGradient(0, y, 0, y + h);
+  sk.addColorStop(0, 'rgba(200,228,255,0.42)'); sk.addColorStop(0.18, 'rgba(200,228,255,0.12)'); sk.addColorStop(0.4, 'rgba(200,228,255,0)');
+  sk.addColorStop(0.85, 'rgba(200,228,255,0)'); sk.addColorStop(1, 'rgba(200,228,255,0.18)');
+  g.fillStyle = sk; g.fillRect(x, y, w, h);
+  // 비스듬한 반사 띠 두 줄 (가장자리는 부드럽게)
+  const band = (x0, x1, a) => {
+    const bg = g.createLinearGradient(x + w * x0, 0, x + w * x1, 0);
+    bg.addColorStop(0, 'rgba(215,235,255,0)'); bg.addColorStop(0.5, `rgba(215,235,255,${a})`); bg.addColorStop(1, 'rgba(215,235,255,0)');
+    g.fillStyle = bg;
+    g.beginPath(); g.moveTo(x + w * (x0 - 0.12), y + h); g.lineTo(x + w * (x1 - 0.12), y + h); g.lineTo(x + w * (x1 + 0.16), y); g.lineTo(x + w * (x0 + 0.16), y); g.closePath(); g.fill();
+  };
+  band(0.08, 0.36, 0.42); band(0.42, 0.52, 0.2);
+  g.restore();
+  path(); g.lineWidth = 1; g.strokeStyle = 'rgba(0,0,0,0.7)'; g.stroke();
 }
 
 function tire(g, x, y, w, h, { rim = false } = {}) {
@@ -198,6 +311,10 @@ function cross(g, x, y, s, color = '#e0262b') {
   g.fillStyle = color; g.fillRect(x - s / 2, y - s / 6, s, s / 3); g.fillRect(x - s / 6, y - s / 2, s / 3, s);
 }
 function roofPanel(g, x, y, w, h, r, c) {
+  if (STYLE === 2) {
+    g.save(); g.shadowColor = 'rgba(0,0,0,0.35)'; g.shadowBlur = 3; g.shadowOffsetX = 0.8; g.shadowOffsetY = 1.6;
+    rr(g, x, y, w, h, r); g.fillStyle = shade(c, -0.2); g.fill(); g.restore();
+  }
   rr(g, x, y, w, h, r);
   const rg = g.createLinearGradient(x, 0, x + w, 0);
   rg.addColorStop(0, shade(c, -0.35)); rg.addColorStop(0.15, shade(c, 0.02)); rg.addColorStop(0.4, shade(c, 0.22));
@@ -222,6 +339,7 @@ function passenger(g, W, c, o = {}) {
   const r = o.r ?? W * 0.3;
   if ((o.tw ?? 8) > 0.5) wheels(g, W, [H * (o.ax2 ?? 0.24), H * (o.ax1 ?? 0.77)], { tw: o.tw ?? 8, tl: o.tl ?? 23, rim: o.rim });
   paint(g, 0, 2, W, H - 4, r, c, { shadow: true, metal: o.metal, rf: o.rf ?? r, rt: o.rt ?? r * 0.8 });
+  fenders(g, W, [H * (o.ax2 ?? 0.24), H * (o.ax1 ?? 0.77)], c, o.tl ?? 23);
   const yHood = H - 6 - hood, yWs = yHood - ws, yRoof = yWs - roof, yRear = yRoof - rear;
   // 보닛 주름
   line(g, W * 0.28, yHood + 5, W * 0.24, H - 13, 'rgba(0,0,0,0.18)');
@@ -1777,6 +1895,18 @@ export function randomVehicles(n, group = 'all', rare = 0.04) {
 export function randomVehicle(group = 'all') { return randomVehicles(1, group, 0.03)[0]; }
 
 // ── 굽기 ───────────────────────────────────────────────────
+/** 견본용: 캐시 없이 그림체를 골라 캔버스로 그리기 */
+export function drawVehicleCanvas(id, style = 1, res = RESV) {
+  const prev = STYLE; STYLE = style;
+  try {
+    const v = vehicleInfo(id), def = T[v.type], W = def.W;
+    const c = document.createElement('canvas');
+    c.width = Math.ceil((W + M * 2) * res); c.height = Math.ceil((VEH_LEN + M * 2) * res);
+    const g = c.getContext('2d'); g.scale(res, res); g.translate(M, M); g.lineJoin = 'round';
+    def.draw(g, W, v.color, v.opts || {});
+    return c;
+  } finally { STYLE = prev; }
+}
 const TEXCACHE = new Map();
 export function vehicleTexture(id) {
   let t = TEXCACHE.get(id);
