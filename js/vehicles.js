@@ -2992,3 +2992,14 @@ export function engineKind(id) {
   if (KIND_OF[type]) return KIND_OF[type];
   return (T[type].size ?? SIZE[type] ?? 1) >= 1.04 || T[type].W >= 64 ? 'big' : 'car';
 }
+
+const SIREN_TYPES = new Set(['police', 'ambulance', 'fire', 'ladder', 'chief', 'policesuv', 'interceptor', 'swat', 'vanpolice', 'policebike', 'airportfire', 'rescue', 'bigambulance', 'mistblower', 'ladybug', 'scrumforce', 'unmarked', 'disasterjeep', 'mountainrescue', 'doctorheli']);
+/** 눌렀을 때 소리: siren · big · small · car */
+export function hornKind(id) {
+  const type = vehicleInfo(id).type;
+  if (SIREN_TYPES.has(type)) return 'siren';
+  const k = engineKind(id);
+  if (k === 'big') return 'big';
+  if (k === 'moto' || k === 'ev' || (T[type].size ?? 1) < 0.86) return 'small';
+  return 'car';
+}

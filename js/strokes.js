@@ -297,7 +297,7 @@ export function buildLayout(ch, S) {
       const s = r.closed ? i * sp : (i + 0.5) * sp;
       const p = at(r.pts, cum, s);
       const angle = (Math.atan2(p.dx, -p.dy) * 180 / Math.PI + 360) % 360;
-      cand.push({ x: p.x, y: p.y, angle, cs, road: ri });
+      cand.push({ x: p.x, y: p.y, angle, cs, road: ri, s });
     }
   });
 
@@ -327,3 +327,13 @@ export function carCount(ch) {
   if (!(ch in _countCache)) _countCache[ch] = buildLayout(ch, GLYPH_S).slots.length;
   return _countCache[ch];
 }
+
+/** 길(획)을 따라 s 만큼 간 위치와 방향. 끝을 넘으면 마지막 방향으로 계속 */
+export function roadPoint(pts, s) {
+  if (!pts._cum) pts._cum = measure(pts);
+  const cum = pts._cum, L = cum[cum.length - 1];
+  if (s <= L) return at(pts, cum, Math.max(0, s));
+  const e = at(pts, cum, L), n = Math.hypot(e.dx, e.dy) || 1;
+  return { x: e.x + e.dx / n * (s - L), y: e.y + e.dy / n * (s - L), dx: e.dx, dy: e.dy };
+}
+export function roadLength(pts) { if (!pts._cum) pts._cum = measure(pts); return pts._cum[pts._cum.length - 1]; }

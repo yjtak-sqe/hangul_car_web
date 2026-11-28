@@ -2,14 +2,14 @@ import { Container, Sprite, Graphics, Rectangle } from 'pixi.js';
 import { Scene } from './scene.js';
 import { DW, DH, state, save } from '../config.js';
 import { THEMES, TEX, bakeToyBox, bakePanel, bakeGift } from '../art.js';
-import { randomVehicles, vehicleInfo, BUNDLES, engineKind } from '../vehicles.js';
+import { randomVehicles, vehicleInfo, BUNDLES, engineKind, hornKind } from '../vehicles.js';
 import { CHAR_GROUPS, LANGS } from '../data.js';
-import { buildLayout, GLYPH_S } from '../strokes.js';
+import { buildLayout, GLYPH_S, roadPoint, roadLength } from '../strokes.js';
 import { bakeParkingLot } from '../lot.js';
 import { Ease } from '../tween.js';
 import { Button, BTN, label, speakerIcon, checkIcon, glowSprite, musicIcon } from '../ui.js';
 import { CarView, Particles } from '../fx.js';
-import { playBgm, stopBgm, speak, preloadSpeech, sfx, unlockAudio, isMusicOn, setMusic, engine } from '../audio.js';
+import { playBgm, stopBgm, speak, preloadSpeech, sfx, unlockAudio, isMusicOn, setMusic, engine, horn } from '../audio.js';
 import { MenuScene } from './menu.js';
 
 // 배치 영역 (설계 좌표)
@@ -100,7 +100,8 @@ export class GameScene extends Scene {
       });
     }
 
-    lay.slots.forEach(sl => this.slots.push({ x: ox + sl.x, y: oy + sl.y, angle: sl.angle, cs: sl.cs }));
+    lay.slots.forEach(sl => this.slots.push({ x: ox + sl.x, y: oy + sl.y, angle: sl.angle, cs: sl.cs, road: sl.road, s: sl.s }));
+    this.roads = lay.roads.map(r => r.pts.map(([x, y]) => [ox + x, oy + y]));
     this.cs = d;
     this.total = this.slots.length;
     this.slots.forEach((sl, i) => { sl.i = i; this._drawSlot(sl); });
@@ -565,6 +566,7 @@ export class GameScene extends Scene {
       const gc = this.ground[i];
       if (dist(fp.x, fp.y, gc.x, gc.y) < Math.max(46, gc.len * 0.45)) {
         this.ground.splice(i, 1);
+        horn(hornKind(gc.type));
         this._hold(gc, p, null);
         return;
       }
@@ -598,6 +600,7 @@ export class GameScene extends Scene {
         car.setLights(false);
         this._updateProg();
         this._moveNextGlow();
+        horn(hornKind(car.type));
         this._hold(car, p, null);
         sfx.back();
         return;
@@ -742,6 +745,10 @@ export class GameScene extends Scene {
     this.tw(s.g.scale, { x: 1, y: 1 }, { duration: 380, ease: Ease.outBackBig });
     this.particles.burst(s.x + this.field.x, s.y, { n: 12, speed: 220 + s.cs, size: 0.45 + s.cs / 300 });
     sfx.park(this.filled);
+    if (this.filled + 1 < this.total && Math.random() < 0.3) {
+      const praise = ['좋아', '최고', '잘했어요', '주차 성공!'];
+      this.wait(280).then(() => !this.dead && !this.held && speak(praise[Math.floor(Math.random() * praise.length)]));
+    }
     this.filled++;
     this._updateProg();
     this._moveNextGlow();
@@ -794,21 +801,91 @@ export class GameScene extends Scene {
     this.target.visible = false;
     this.targetGlow.visible = false;
     sfx.win();
-    // 주차된 차들이 획 순서대로 통통
-    this.slots.forEach((s, i) => {
-      const car = s.car;
-      if (!car) return;
-      const base = car.scale.x;
-      this.tw(car.scale, { x: base * 1.22, y: base * 1.22 }, { duration: 160, delay: i * 55, yoyo: true, ease: Ease.outCubic });
-      this.world.tweens.call(i * 55, () => { if (!this.dead) this.particles.burst(s.x + this.field.x, s.y, { n: 6, speed: 160, size: 0.4 }); }, this);
-    });
     // 큰 글자 반짝
     this.tw(this.ghost || this.labelText, { alpha: this.ghost ? 0.35 : 1 }, { duration: 300, yoyo: true, repeat: 1 });
     this.tw(this.labelText.scale, { x: 1.3, y: 1.3 }, { duration: 260, yoyo: true, repeat: 1, ease: Ease.outCubic });
-    await this.wait(Math.min(1200, this.slots.length * 55 + 350));
+    await this.wait(450);
+    if (this.dead) return;
+    await this._depart();
     if (this.dead) return;
     this.particles.confetti(DW, { n: 140 });
     this._winPanel();
+  }
+
+  /** 완성: 획 순서대로, 쓰는 방향으로 차들이 출발하며 빛 자국을 남긴다 */
+  _depart() {
+    const list = this.slots.filter(s => s.car && !s.car.destroyed).map(s => ({ s, car: s.car }));
+    if (!list.length || !this.roads) return Promise.resolve();
+    const byRoad = new Map();
+    for (const c of list) { if (!byRoad.has(c.s.road)) byRoad.set(c.s.road, []); byRoad.get(c.s.road).push(c); }
+    const roads = [...byRoad.keys()].sort((a, b) => a - b);
+    const gap = Math.max(0.5, Math.min(1.0, 6 / roads.length));      // 획과 획 사이 (초)
+    const trails = new Graphics();
+    this.layers.lot.addChild(trails);
+    const badges = new Container();
+    this.layers.lot.addChild(badges);
+    const prog = new Map();
+    roads.forEach((ri, k) => {
+      const cars = byRoad.get(ri).sort((a, b) => b.s.s - a.s.s);     // 앞차부터
+      cars.forEach((c, rank) => { c.t0 = k * gap + rank * 0.12; c.a0 = c.car.angle; c.ri = ri; c.k = k; });
+      prog.set(ri, 0);
+    });
+    const shown = new Set();
+    const badge = (ri, k) => {
+      const p = roadPoint(this.roads[ri], 0);
+      const b = new Container();
+      const r = Math.max(16, this.cs * 0.24);
+      b.addChild(new Graphics().circle(0, 0, r).fill(0xffb300).circle(0, 0, r).stroke({ width: 3, color: 0xffffff }));
+      const t = label(String(k + 1), r * 1.2, 0x412402, { shadow: false });
+      b.addChild(t);
+      const n = Math.hypot(p.dx, p.dy) || 1;
+      b.position.set(p.x - p.dx / n * r * 1.6, p.y - p.dy / n * r * 1.6);
+      b.scale.set(0);
+      badges.addChild(b);
+      this.tw(b.scale, { x: 1, y: 1 }, { duration: 300, ease: Ease.outBackBig });
+    };
+    engine.start('car'); engine.setSpeed(0.5);
+    horn('car');
+    let time = 0, done = false;
+    const end = roads.length * gap + 2.2;
+    return new Promise(res => {
+      this.tick(tk => {
+        if (done || this.dead) return;
+        const dt = tk.deltaMS / 1000; time += dt;
+        engine.setSpeed(0.55 + 0.35 * Math.sin(time * 3) ** 2);
+        for (const c of list) {
+          if (c.car.destroyed) continue;
+          const tt = time - c.t0;
+          if (tt <= 0) continue;
+          if (!shown.has(c.ri)) { shown.add(c.ri); badge(c.ri, c.k); }
+          const pts = this.roads[c.ri], L = roadLength(pts);
+          const s = c.s.s + 260 * tt + 420 * tt * tt;
+          const q = roadPoint(pts, s);
+          c.car.position.set(q.x, q.y);
+          const goal = Math.atan2(q.dx, -q.dy) * 180 / Math.PI + 180;       // 앞이 가는 쪽
+          const k = Math.min(1, tt / 0.25);
+          c.car.angle = c.a0 + angDiff(c.a0, goal) * k;
+          if (k >= 1) c.a0 = c.car.angle;
+          prog.set(c.ri, Math.max(prog.get(c.ri), Math.min(s, L)));
+          if (s > L) c.car.alpha = Math.max(0, 1 - (s - L) / 160);
+        }
+        trails.clear();
+        for (const [ri, upto] of prog) {
+          if (upto <= 0) continue;
+          const pts = this.roads[ri];
+          trails.moveTo(pts[0][0], pts[0][1]);
+          for (let s = 6; s < upto; s += 6) { const q = roadPoint(pts, s); trails.lineTo(q.x, q.y); }
+          const q = roadPoint(pts, upto); trails.lineTo(q.x, q.y);
+          trails.stroke({ width: this.cs * 0.42, color: 0xffd23f, alpha: 0.8, cap: 'round', join: 'round' });
+        }
+        if (time > end) {
+          done = true;
+          engine.stop();
+          for (const c of list) if (!c.car.destroyed) c.car.visible = false;
+          res();
+        }
+      });
+    });
   }
 
   _winPanel() {
@@ -886,7 +963,7 @@ export class GameScene extends Scene {
       addText('단어 완성!', 40, 0x5a3a00, -ph / 2 + 70);
       bigLetter(w, w.length <= 3 ? 130 : 96);
       addText('단어를 모두 주차했어요!', 28, 0x1f63d6, 68);
-      speak(w);
+      speak([w, '단어를 모두 주차했어요!']);
       btn('🔊 단어 읽기', BTN.teal, -210, 150, () => speak(w), 190);
       btn('🔄 다시 하기', BTN.green, 0, 150, () => { state.wordIdx = 0; go(GameScene, { ch: word[0], wordMode: true }); }, 190);
       btn('메뉴로 ▶', BTN.blue, 210, 150, () => { state.tab = LANGS[state.lang].tabs[0]; go(MenuScene); }, 190);
@@ -895,7 +972,7 @@ export class GameScene extends Scene {
       bigLetter(this.ch, 150);
       const next = word[state.wordIdx + 1];
       addText(`다음 글자: ${next}`, 30, 0x1f63d6, 68);
-      speak(this.ch);
+      speak([this.ch, ['좋아', '최고', '잘했어요'][Math.floor(Math.random() * 3)]]);
       let advanced = false;
       btn('🔊 다시 읽기', BTN.teal, -120, 150, () => speak(this.ch));
       btn('다음 글자 ▶', BTN.blue, 120, 150, () => {
@@ -907,7 +984,7 @@ export class GameScene extends Scene {
       addText('완성! 잘했어요!', 42, 0x5a3a00, -ph / 2 + 70);
       bigLetter(this.ch, 150);
       addText('브라보! 정말 잘했어요!', 28, 0x1f63d6, 68);
-      speak(this.ch);
+      speak([this.ch, Math.random() < 0.5 ? '브라보! 정말 잘했어요!' : '완성! 잘했어요!']);
       btn('🔊 다시 읽기', BTN.teal, -210, 150, () => speak(this.ch), 190);
       btn('🔄 다시 하기', BTN.green, 0, 150, () => go(GameScene, { ch: this.ch }), 190);
       btn('다음 글자 ▶', BTN.blue, 210, 150, () => {

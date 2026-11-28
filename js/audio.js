@@ -181,9 +181,9 @@ function stopVoice() {
 }
 
 /** 미리 만든 음성으로 말하기. 성공하면 true */
-async function speakFile(text, lang) {
+async function speakFile(text, lang, pre = null) {
   await voiceReady;
-  const paths = pathsFor(text, lang);
+  const paths = pre || pathsFor(text, lang);
   if (!paths) return false;
   stopVoice();
   const token = voiceToken;
@@ -212,7 +212,20 @@ async function speakFile(text, lang) {
 }
 let voiceGain = null;
 
+/** 여러 말을 이어서: speak(['ㄱ', '완성! 잘했어요!']) */
+async function speakList(list) {
+  await voiceReady;
+  const parts = list.map(t => {
+    const raw = String(t).trim();
+    if (/^[A-Za-z]+$/.test(raw) && !voiceIndex?.ko?.[raw]) return pathsFor(raw, 'en');
+    return pathsFor(JAMO_SAY[raw] || raw, 'ko');
+  });
+  if (parts.every(Boolean) && await speakFile('', 'ko', parts.flat())) return;
+  browserSpeak(list.map(t => JAMO_SAY[t] || t).join(' '));
+}
+
 export async function speak(rawText) {
+  if (Array.isArray(rawText)) return speakList(rawText);
   const raw = String(rawText).trim();
   // 'SUV' 처럼 영어 글자로 된 한국어 이름은 한국어 음성 파일을 먼저 쓴다
   await voiceReady;
@@ -367,3 +380,30 @@ export const engine = {
     e.nodes.forEach(n => { try { n.stop(t + d + 0.02); } catch {} });
   },
 };
+
+// ── 경적·사이렌 ───────────────────────────────────────────────
+/** kind: car(빵빵) · big(뿌우-) · small(삑삑) · siren(삐뽀) */
+export function horn(kind = 'car') {
+  if (!ctx) return;
+  const t0 = ctx.currentTime;
+  if (kind === 'siren') {
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = 'triangle';
+    for (let i = 0; i < 4; i++) o.frequency.setValueAtTime(i % 2 ? 660 : 880, t0 + i * 0.28);
+    g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(0.5, t0 + 0.03);
+    g.gain.setValueAtTime(0.5, t0 + 1.05); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 1.15);
+    o.connect(g); g.connect(master); o.start(t0); o.stop(t0 + 1.2);
+    return;
+  }
+  const P = { car: [[392, 494], 0.16, 2], big: [[196, 247], 0.5, 1], small: [[620, 740], 0.09, 2] }[kind] || [[392, 494], 0.16, 2];
+  const [fs, dur, times] = P;
+  for (let k = 0; k < times; k++) {
+    const t = t0 + k * (dur + 0.07);
+    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1800;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.55, t + 0.015);
+    g.gain.setValueAtTime(0.55, t + dur - 0.03); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    lp.connect(g); g.connect(master);
+    for (const f of fs) { const o = ctx.createOscillator(); o.type = 'square'; o.frequency.value = f; o.connect(lp); o.start(t); o.stop(t + dur + 0.02); }
+  }
+}
