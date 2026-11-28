@@ -94,6 +94,7 @@ async function boot() {
   layout();
 
   window.__world = world;   // 디버깅용
+  if (new URLSearchParams(location.search).has('debug')) startDebugPanel(world);
   const ver = document.querySelector('meta[name="app-version"]');
   document.getElementById('ver').textContent = ver ? 'v' + ver.content : '';
   await world.goto(MenuScene, {}, { fade: false });
@@ -107,3 +108,47 @@ boot().catch(err => {
   const el = document.getElementById('loading');
   if (el) el.querySelector('p').textContent = '게임을 불러오지 못했어요. 새로고침해 주세요. (' + (err && err.message) + ')';
 });
+
+// ── ?debug=1 : 휴대폰에서 원인을 찾기 위한 상태 표시판 ──
+function startDebugPanel(world) {
+  const el = document.createElement('div');
+  el.style.cssText = 'position:fixed;left:4px;bottom:4px;z-index:70;max-width:62vw;padding:6px 8px;border-radius:8px;' +
+    'background:rgba(0,0,0,.72);color:#9f9;font:11px/1.35 monospace;white-space:pre-wrap;pointer-events:none';
+  document.body.appendChild(el);
+  const r = world.app.renderer;
+  const gl = r.gl;
+  let glInfo = r.name || (gl ? 'webgl' : '?');
+  if (gl) {
+    const ext = gl.getExtension('WEBGL_debug_renderer_info');
+    glInfo += ' / max tex ' + gl.getParameter(gl.MAX_TEXTURE_SIZE);
+    if (ext) glInfo += ' / ' + gl.getParameter(ext.UNMASKED_RENDERER_WEBGL);
+  }
+  let frames = 0, last = performance.now(), fps = 0;
+  world.app.ticker.add(() => {
+    frames++;
+    const now = performance.now();
+    if (now - last > 500) { fps = Math.round(frames * 1000 / (now - last)); frames = 0; last = now; }
+  });
+  setInterval(() => {
+    const s = world.scene;
+    const lines = [
+      'renderer: ' + glInfo,
+      'ctx lost: ' + (gl ? gl.isContextLost() : '-') + '  fps: ' + fps,
+      'screen: ' + innerWidth + 'x' + innerHeight + ' dpr ' + devicePixelRatio + ' scale ' + world.scale.toFixed(3),
+      'scene: ' + (s ? s.constructor.name : '-') + '  busy: ' + world.busy + '  tweens: ' + world.tweens.list.length,
+    ];
+    if (s && s.layers) {
+      const lot = s.layers.lot, sp = lot.children[0];
+      lines.push('picking: ' + s.picking + '  slots: ' + (s.slots || []).length + '  filled: ' + s.filled);
+      lines.push('lot: vis ' + lot.worldVisible + ' alpha ' + lot.alpha.toFixed(2) + ' y ' + lot.y.toFixed(1) + ' kids ' + lot.children.length);
+      if (sp && sp.texture) {
+        const src = sp.texture.source;
+        lines.push('lotTex: ' + sp.texture.width + 'x' + sp.texture.height + ' px ' + src.pixelWidth + 'x' + src.pixelHeight +
+          ' res ' + src.resolution + ' destroyed ' + !!src.destroyed + ' pos ' + sp.x.toFixed(0) + ',' + sp.y.toFixed(0));
+      }
+      lines.push('box: ' + (s.boxSlots || []).filter(b => b.car).length + ' + stock ' + (s.stock || []).length);
+      lines.push('pick layer kids: ' + s.layers.pick.children.length + '  top: ' + s.layers.top.children.length);
+    }
+    el.textContent = lines.join('\n');
+  }, 500);
+}
