@@ -91,7 +91,7 @@ export function renderPatrolCar(o = {}) {
 
   // ── 1) 높이 지도 ──
   const wheelsY = [30, 104];                       // 뒷바퀴, 앞바퀴 중심
-  const drawBody = g => bodyPath(g, W, L, { noseIn: 7, tailIn: 4, r: 18 });
+  const drawBody = g => { bodyPath(g, W, L, { noseIn: 7, tailIn: 4, r: 18 }); g.fill(); };
   const body = layer(w, h, S, pad, drawBody, 5);   // 둥근 차체
   const bodyMask = layer(w, h, S, pad, drawBody, 0);
   const fender = layer(w, h, S, pad, g => {
