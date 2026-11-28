@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
 <meta charset="UTF-8">
-<meta name="app-version" content="1.19">
+<meta name="app-version" content="1.20">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>자동차 도감 - 자동차 주차 한글</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22%3E%3Ctext y=%22.9em%22 font-size=%2290%22%3E%F0%9F%9A%97%3C/text%3E%3C/svg%3E">
@@ -12,23 +12,23 @@
 <script type="importmap">
 {
  "imports": {
-  "pixi.js": "./lib/pixi.min.mjs?v=1.19",
-  "./js/art.js": "./js/art.js?v=1.19",
-  "./js/audio.js": "./js/audio.js?v=1.19",
-  "./js/background.js": "./js/background.js?v=1.19",
-  "./js/config.js": "./js/config.js?v=1.19",
-  "./js/data.js": "./js/data.js?v=1.19",
-  "./js/fx.js": "./js/fx.js?v=1.19",
-  "./js/lot.js": "./js/lot.js?v=1.19",
-  "./js/main.js": "./js/main.js?v=1.19",
-  "./js/music.js": "./js/music.js?v=1.19",
-  "./js/scenes/game.js": "./js/scenes/game.js?v=1.19",
-  "./js/scenes/menu.js": "./js/scenes/menu.js?v=1.19",
-  "./js/scenes/scene.js": "./js/scenes/scene.js?v=1.19",
-  "./js/strokes.js": "./js/strokes.js?v=1.19",
-  "./js/tween.js": "./js/tween.js?v=1.19",
-  "./js/ui.js": "./js/ui.js?v=1.19",
-  "./js/vehicles.js": "./js/vehicles.js?v=1.19"
+  "pixi.js": "./lib/pixi.min.mjs?v=1.20",
+  "./js/art.js": "./js/art.js?v=1.20",
+  "./js/audio.js": "./js/audio.js?v=1.20",
+  "./js/background.js": "./js/background.js?v=1.20",
+  "./js/config.js": "./js/config.js?v=1.20",
+  "./js/data.js": "./js/data.js?v=1.20",
+  "./js/fx.js": "./js/fx.js?v=1.20",
+  "./js/lot.js": "./js/lot.js?v=1.20",
+  "./js/main.js": "./js/main.js?v=1.20",
+  "./js/music.js": "./js/music.js?v=1.20",
+  "./js/scenes/game.js": "./js/scenes/game.js?v=1.20",
+  "./js/scenes/menu.js": "./js/scenes/menu.js?v=1.20",
+  "./js/scenes/scene.js": "./js/scenes/scene.js?v=1.20",
+  "./js/strokes.js": "./js/strokes.js?v=1.20",
+  "./js/tween.js": "./js/tween.js?v=1.20",
+  "./js/ui.js": "./js/ui.js?v=1.20",
+  "./js/vehicles.js": "./js/vehicles.js?v=1.20"
  }
 }
 </script>
@@ -103,6 +103,19 @@ document.addEventListener('contextmenu', e => { if (!e.target.closest('input, te
 document.addEventListener('dragstart', e => e.preventDefault());
 </script>
 <style>body { -webkit-touch-callout: none; } body:not(input) { -webkit-user-select: none; user-select: none; } input, textarea { -webkit-user-select: text; user-select: text; }</style>
+<script>
+// 새 버전이 올라갔는데 브라우저가 예전 페이지를 기억하고 있으면 새로 받아 오기
+(function () {
+  var cur = (document.querySelector('meta[name="app-version"]') || {}).content;
+  fetch('VERSION', { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (v) {
+    v = v.trim();
+    if (v && cur && v !== cur && sessionStorage.getItem('verReload') !== v) {
+      sessionStorage.setItem('verReload', v);
+      var u = new URL(location.href); u.searchParams.set('v', v); location.replace(u.toString());
+    }
+  }).catch(function () {});
+})();
+</script>
 </head>
 <body>
 <header>
