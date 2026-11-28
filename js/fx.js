@@ -52,10 +52,10 @@ export class Particles {
   }
 
   /** 배기가스 한 모금: 뒤로 퍼지며 커지고 옅어짐 */
-  puff(x, y, vx, vy, { tint = 0x9aa0a8, size = 0.22, alpha = 0.42, life = 0.75 } = {}) {
+  puff(x, y, vx, vy, { tint = 0x9aa0a8, size = 0.45, alpha = 0.6, life = 0.75 } = {}) {
     this.emit(TEX.glow, x, y, {
       vx: vx + rand(-14, 14), vy: vy + rand(-14, 14), drag: 2.4, ay: -18,
-      life: life * rand(0.8, 1.2), scale: size * rand(0.7, 1.1), scaleTo: size * 2.6,
+      life: life * rand(0.8, 1.2), scale: size * rand(0.7, 1.1), scaleTo: size * 2.2,
       tint, alpha, fade: 0.9, rot: 0,
     });
   }

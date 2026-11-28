@@ -786,8 +786,8 @@ export class GameScene extends Scene {
         h.smokeT -= 1;
         const big = h.kind === 'big', jet = h.kind === 'jet';
         this.smoke.puff(car.x - fx * half * 0.95, car.y - fy * half * 0.95, -fx * 50, -fy * 50, {
-          tint: jet ? 0xffffff : big ? 0x6f747c : 0xa4aab2, size: jet ? 0.3 : big ? 0.3 : 0.2,
-          alpha: jet ? 0.55 : big ? 0.5 : 0.4, life: jet ? 1.1 : 0.75,
+          tint: jet ? 0xffffff : big ? 0x5d6269 : 0x8f959e, size: jet ? 0.55 : big ? 0.6 : 0.42,
+          alpha: jet ? 0.7 : big ? 0.7 : 0.6, life: jet ? 1.1 : 0.75,
         });
       }
     }
