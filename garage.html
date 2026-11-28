@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
 <meta charset="UTF-8">
-<meta name="app-version" content="1.8">
+<meta name="app-version" content="1.9">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>자동차 도감 - 자동차 주차 한글</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22%3E%3Ctext y=%22.9em%22 font-size=%2290%22%3E%F0%9F%9A%97%3C/text%3E%3C/svg%3E">
@@ -12,23 +12,23 @@
 <script type="importmap">
 {
  "imports": {
-  "pixi.js": "./lib/pixi.min.mjs?v=1.8",
-  "./js/art.js": "./js/art.js?v=1.8",
-  "./js/audio.js": "./js/audio.js?v=1.8",
-  "./js/background.js": "./js/background.js?v=1.8",
-  "./js/config.js": "./js/config.js?v=1.8",
-  "./js/data.js": "./js/data.js?v=1.8",
-  "./js/fx.js": "./js/fx.js?v=1.8",
-  "./js/lot.js": "./js/lot.js?v=1.8",
-  "./js/main.js": "./js/main.js?v=1.8",
-  "./js/music.js": "./js/music.js?v=1.8",
-  "./js/scenes/game.js": "./js/scenes/game.js?v=1.8",
-  "./js/scenes/menu.js": "./js/scenes/menu.js?v=1.8",
-  "./js/scenes/scene.js": "./js/scenes/scene.js?v=1.8",
-  "./js/strokes.js": "./js/strokes.js?v=1.8",
-  "./js/tween.js": "./js/tween.js?v=1.8",
-  "./js/ui.js": "./js/ui.js?v=1.8",
-  "./js/vehicles.js": "./js/vehicles.js?v=1.8"
+  "pixi.js": "./lib/pixi.min.mjs?v=1.9",
+  "./js/art.js": "./js/art.js?v=1.9",
+  "./js/audio.js": "./js/audio.js?v=1.9",
+  "./js/background.js": "./js/background.js?v=1.9",
+  "./js/config.js": "./js/config.js?v=1.9",
+  "./js/data.js": "./js/data.js?v=1.9",
+  "./js/fx.js": "./js/fx.js?v=1.9",
+  "./js/lot.js": "./js/lot.js?v=1.9",
+  "./js/main.js": "./js/main.js?v=1.9",
+  "./js/music.js": "./js/music.js?v=1.9",
+  "./js/scenes/game.js": "./js/scenes/game.js?v=1.9",
+  "./js/scenes/menu.js": "./js/scenes/menu.js?v=1.9",
+  "./js/scenes/scene.js": "./js/scenes/scene.js?v=1.9",
+  "./js/strokes.js": "./js/strokes.js?v=1.9",
+  "./js/tween.js": "./js/tween.js?v=1.9",
+  "./js/ui.js": "./js/ui.js?v=1.9",
+  "./js/vehicles.js": "./js/vehicles.js?v=1.9"
  }
 }
 </script>
@@ -175,11 +175,15 @@ function open(t) {
   show(vars[0].id);
   const cols = document.getElementById('mColors');
   cols.innerHTML = '';
+  const seen = {};
   vars.forEach((v, i) => {
     const d = document.createElement('div');
     if (i === 0) d.className = 'sel';
     d.appendChild(carCanvas(v.id, 90));
-    d.append(v.rare ? '✨황금' : (v.name.replace(t.name, '').trim() || '기본'));
+    let lab = v.rare ? '✨황금' : (v.name.replace(t.name, '').trim() || '기본');
+    seen[lab] = (seen[lab] || 0) + 1;
+    if (seen[lab] > 1) lab += ' ' + seen[lab];
+    d.append(lab);
     d.onclick = () => { show(v.id); [...cols.children].forEach(x => x.classList.remove('sel')); d.classList.add('sel'); };
     cols.appendChild(d);
   });

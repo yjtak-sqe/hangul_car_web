@@ -1694,10 +1694,27 @@ export const BUNDLES = [
   { id: 'gold', name: '✨ 황금 보물 상자', types: 'all', rare: 0.5, special: true },
 ];
 
+// 고정색 차종의 색 이름: 정확히 같은 색이 없으면 가장 가까운 이름
+const MORE_COLORS = [
+  ['국방색', '#556b2f'], ['국방색', '#6b7a45'], ['베이지', '#c9b27c'], ['크림색', '#f4f1e1'], ['연노랑', '#fff3a8'],
+  ['라임', '#c6e03a'], ['연하늘', '#a8e6ff'], ['연분홍', '#ffb6d5'], ['감색', '#1f3b73'], ['진회색', '#3a4a6b'], ['노란', '#ffc928'],
+];
+function colorName(hex) {
+  const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+  const [r, g, b] = rgb(hex);
+  let best = '', bd = Infinity;
+  for (const [n, h] of [...COLORS, ...MORE_COLORS]) {
+    const [r2, g2, b2] = rgb(h);
+    const d = (r - r2) ** 2 * 0.3 + (g - g2) ** 2 * 0.59 + (b - b2) ** 2 * 0.11;
+    if (d < bd) { bd = d; best = n; }
+  }
+  return best;
+}
+
 // 카탈로그: 차종 × 색 (고정색 차종은 지정된 색만)
 export const CATALOG = [];
 for (const [type, def] of Object.entries(T)) {
-  const colors = def.fixed ? def.fixed.map(h => [COLORS.find(c => c[1] === h)?.[0] ?? '', h]) : COLORS;
+  const colors = def.fixed ? def.fixed.map(h => [colorName(h), h]) : COLORS;
   colors.forEach(([cname, hex], i) => {
     const opts = {};
     if (type === 'coupe' || type === 'f1') { opts.stripe = STRIPES[i % STRIPES.length]; if (opts.stripe === hex) opts.stripe = '#ffffff'; }
