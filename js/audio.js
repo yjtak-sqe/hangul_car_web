@@ -305,13 +305,13 @@ export const sfx = {
 // 톱니파 두 개 + 털털거리는 떨림 + 낮은 통과 필터. 빨리 움직일수록 회전수가 올라간다.
 // kind: car · sport · big · moto · ev(전기 윙 소리) · jet · heli
 const ENGINE = {
-  car:   { f: 52, wave: 'sawtooth', cut: 520, putt: 0.45, vol: 0.16 },
-  sport: { f: 78, wave: 'sawtooth', cut: 900, putt: 0.35, vol: 0.15 },
-  big:   { f: 34, wave: 'sawtooth', cut: 380, putt: 0.6, vol: 0.2 },
-  moto:  { f: 92, wave: 'square', cut: 1100, putt: 0.55, vol: 0.1 },
-  ev:    { f: 340, wave: 'sine', cut: 2400, putt: 0, vol: 0.06 },
-  jet:   { f: 0, noise: true, cut: 900, putt: 0, vol: 0.22 },
-  heli:  { f: 40, wave: 'sawtooth', cut: 300, putt: 0.9, chop: 11, vol: 0.2 },
+  car:   { f: 52, wave: 'sawtooth', cut: 520, putt: 0.45, vol: 0.7 },
+  sport: { f: 78, wave: 'sawtooth', cut: 900, putt: 0.35, vol: 0.6 },
+  big:   { f: 34, wave: 'sawtooth', cut: 380, putt: 0.6, vol: 0.85 },
+  moto:  { f: 92, wave: 'square', cut: 1100, putt: 0.55, vol: 0.45 },
+  ev:    { f: 340, wave: 'sine', cut: 2400, putt: 0, vol: 0.3 },
+  jet:   { f: 0, noise: true, cut: 900, putt: 0, vol: 0.8 },
+  heli:  { f: 40, wave: 'sawtooth', cut: 300, putt: 0.9, chop: 11, vol: 0.85 },
 };
 let eng = null;
 function noiseBuf() {
