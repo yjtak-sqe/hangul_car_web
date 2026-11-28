@@ -1,14 +1,21 @@
 // 그래픽 자산: Canvas2D로 한 번 그려서 PixiJS 텍스처로 굽는다 (런타임 필터 없이 가볍게)
 import { Texture, CanvasSource } from 'pixi.js';
 
-export const RES = Math.min(window.devicePixelRatio || 1, 2);
+// 해상도 배율은 반드시 정수(1 또는 2)로.
+// 1.75 같은 배율이면 텍스처 픽셀 크기가 900.0000000001 처럼 소수가 되어
+// 일부 휴대폰 GPU(Adreno 등)에서 그림이 투명하게 올라가는 문제가 있었다.
+export const RES = (window.devicePixelRatio || 1) > 1.2 ? 2 : 1;
 export const FONT = '"Jua", "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif';
 
 /** w×h(논리 픽셀) 캔버스에 draw(ctx,w,h)로 그린 뒤 텍스처로 반환 */
 export function bake(w, h, draw, res = RES) {
+  // 논리 크기를 정수로 올려서 (논리 크기 × 정수 배율 = 캔버스 픽셀) 이 정확히 맞게
+  res = Math.max(1, Math.round(res));
+  w = Math.max(1, Math.ceil(w));
+  h = Math.max(1, Math.ceil(h));
   const c = document.createElement('canvas');
-  c.width = Math.max(1, Math.ceil(w * res));
-  c.height = Math.max(1, Math.ceil(h * res));
+  c.width = w * res;
+  c.height = h * res;
   const g = c.getContext('2d');
   g.scale(res, res);
   draw(g, w, h);
