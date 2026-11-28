@@ -11,7 +11,8 @@ export function save(key, v) {
 
 export const state = {
   theme: load('hangulCar.theme', 0),   // 0=낮 1=저녁 2=밤
-  tab: '자음',
+  lang: load('hangulCar.lang', 'ko'),   // 'ko' | 'en'
+  tab: load('hangulCar.lang', 'ko') === 'en' ? '대문자' : '자음',
   word: null,       // 단어 모드: 글자 배열
   wordIdx: 0,
   wordDefs: null,

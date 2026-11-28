@@ -290,6 +290,24 @@ function _buildSnakePath(cells) {
 export const CHAR_GROUPS = {
   '자음': ['ㄱ','ㄴ','ㄷ','ㄹ','ㅁ','ㅂ','ㅅ','ㅇ','ㅈ','ㅊ','ㅋ','ㅌ','ㅍ','ㅎ'],
   '모음': ['ㅏ','ㅑ','ㅓ','ㅕ','ㅗ','ㅛ','ㅜ','ㅠ','ㅡ','ㅣ'],
+  '대문자': [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'],
+  '소문자': [...'abcdefghijklmnopqrstuvwxyz'],
+};
+
+// 메뉴 언어: 한글 / ABC
+export const LANGS = {
+  ko: {
+    title: '자동차 주차 한글', tabs: ['자음', '모음', '단어'],
+    wordTitle: '만들고 싶은 단어를 써 보세요', placeholder: '예) 사랑해', max: 5,
+    chips: ['엄마', '아빠', '사랑해', '자동차', '고마워'],
+    valid: /^[가-힣ㄱ-ㅎㅏ-ㅣ]+$/, invalidMsg: '한글만 입력해 주세요',
+  },
+  en: {
+    title: '자동차 주차 ABC', tabs: ['대문자', '소문자', '단어'],
+    wordTitle: '영어 단어를 써 보세요', placeholder: 'ex) cat', max: 6,
+    chips: ['cat', 'dog', 'car', 'bus', 'mom', 'love'],
+    valid: /^[A-Za-z]+$/, invalidMsg: '영어 알파벳만 입력해 주세요',
+  },
 };
 
 export function cellAngle(path, i) {

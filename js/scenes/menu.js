@@ -3,7 +3,7 @@ import { Scene } from './scene.js';
 import { DW, state, save } from '../config.js';
 import { THEMES, bakePanel } from '../art.js';
 import { randomVehicle } from '../vehicles.js';
-import { CHAR_GROUPS, getCharDef } from '../data.js';
+import { CHAR_GROUPS, getCharDef, LANGS } from '../data.js';
 import { carCount } from '../strokes.js';
 import { Ease } from '../tween.js';
 import { Button, BTN, label, sunIcon, sunsetIcon, moonIcon, fullscreenIcon, glowSprite } from '../ui.js';
@@ -11,7 +11,8 @@ import { CarView } from '../fx.js';
 import { sfx, unlockAudio } from '../audio.js';
 import { GameScene } from './game.js';
 
-const TABS = ['자음', '모음', '단어'];
+const L = () => LANGS[state.lang] || LANGS.ko;
+const TABS_ = () => L().tabs;
 
 export class MenuScene extends Scene {
   enter() {
@@ -22,6 +23,8 @@ export class MenuScene extends Scene {
     this._title(theme);
     this._themeButtons();
     this._fullscreenButton();
+    this._langToggle();
+    if (!TABS_().includes(state.tab)) state.tab = TABS_()[0];
     this._tabs(theme);
     this.cards = null;
     this._showTab(state.tab, true);
@@ -29,7 +32,7 @@ export class MenuScene extends Scene {
 
   // ── 제목 ──
   _title(theme) {
-    const title = '자동차 주차 한글';
+    const title = L().title;
     const c = new Container();
     const chars = [...title];
     const texts = chars.map(ch => label(ch, 78, 0xffffff, {
@@ -100,6 +103,46 @@ export class MenuScene extends Scene {
     });
   }
 
+  // ── 한글 / ABC 전환 ──
+  _langToggle() {
+    const W = 230, h = 64, segW = (W - 12) / 2;
+    const c = new Container();
+    c.position.set(110 + W / 2, 52);
+    const bg = new Sprite(bakePanel(W, h, { r: h / 2, top: 'rgba(8,16,48,0.62)', bottom: 'rgba(8,16,48,0.5)',
+      border: 'rgba(255,255,255,0.35)', borderW: 2, shadow: 0.3, shadowY: 6, blur: 12, gloss: 0.12 }).tex);
+    bg.anchor.set(0.5);
+    c.addChild(bg);
+    const ind = new Sprite(bakePanel(segW, h - 12, { r: (h - 12) / 2, top: BTN.orange[0], bottom: BTN.orange[1],
+      border: 'rgba(255,255,255,0.7)', borderW: 2, shadow: 0.25, shadowY: 3, blur: 6, gloss: 0.45 }).tex);
+    ind.anchor.set(0.5);
+    const langs = ['ko', 'en'];
+    ind.x = (langs.indexOf(state.lang) - 0.5) * segW;
+    c.addChild(ind);
+    ['한글', 'ABC'].forEach((txt, i) => {
+      const x = (i - 0.5) * segW;
+      const t = label(txt, 28, 0xffffff, { shadow: true, shadowA: 0.35, shadowD: 2 });
+      t.x = x;
+      t.alpha = langs[i] === state.lang ? 1 : 0.6;
+      c.addChild(t);
+      const hit = new Graphics().rect(x - segW / 2, -h / 2, segW, h).fill({ color: 0xffffff, alpha: 0.001 });
+      hit.eventMode = 'static'; hit.cursor = 'pointer';
+      hit.on('pointerdown', e => { e.stopPropagation(); unlockAudio(); });
+      hit.on('pointertap', e => {
+        e.stopPropagation();
+        if (state.lang === langs[i]) return;
+        sfx.click();
+        state.lang = langs[i];
+        save('hangulCar.lang', state.lang);
+        state.tab = L().tabs[0];
+        this.tw(ind, { x }, { duration: 260, ease: Ease.outBack }).done.then(() => {
+          if (!this.dead) this.world.goto(MenuScene, {}, { fade: false });
+        });
+      });
+      c.addChild(hit);
+    });
+    this.view.addChild(c);
+  }
+
   _fullscreenButton() {
     const can = document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen;
     if (!can) return;
@@ -117,6 +160,7 @@ export class MenuScene extends Scene {
 
   // ── 탭 ──
   _tabs(theme) {
+    const TABS = TABS_();
     const segW = 170, h = 66, W = segW * TABS.length + 12;
     const c = new Container();
     c.position.set(DW / 2, 266);
@@ -132,7 +176,7 @@ export class MenuScene extends Scene {
     this.tabLabels = [];
     TABS.forEach((tab, i) => {
       const x = (i - 1) * segW;
-      const n = tab === '자음' ? 14 : tab === '모음' ? 10 : 0;
+      const n = CHAR_GROUPS[tab] ? CHAR_GROUPS[tab].length : 0;
       const t = label(tab + (n ? `  ${n}` : ''), 30, 0xffffff, { shadow: true, shadowA: 0.35, shadowD: 2 });
       t.x = x;
       c.addChild(t);
@@ -156,7 +200,7 @@ export class MenuScene extends Scene {
 
   _showTab(tab, first = false) {
     state.tab = tab;
-    const i = TABS.indexOf(tab);
+    const i = TABS_().indexOf(tab);
     const x = (i - 1) * this.segW;
     if (first) this.tabInd.x = x;
     else this.tw(this.tabInd, { x }, { duration: 320, ease: Ease.outBack });
@@ -175,8 +219,11 @@ export class MenuScene extends Scene {
   // ── 글자 카드 ──
   _cards(list, tab) {
     const dark = this.theme.card === 'dark';
-    const cw = 150, ch = 150, gap = 24;
-    const perRow = list.length > 10 ? 7 : 5;
+    const many = list.length > 14;
+    const cw = many ? 118 : 150, ch = cw, gap = many ? 16 : 24;
+    const perRow = many ? 9 : list.length > 10 ? 7 : 5;
+    const k = cw / 150;
+    const first = TABS_().indexOf(tab) === 0;
     const rows = Math.ceil(list.length / perRow);
     const totalH = rows * ch + (rows - 1) * gap;
     const c = new Container();
@@ -184,8 +231,8 @@ export class MenuScene extends Scene {
     const panel = bakePanel(cw, ch, dark
       ? { r: 30, top: '#2a3f72', bottom: '#131d3e', border: '#6f93e6', borderW: 3, shadow: 0.5, shadowY: 10, blur: 16, gloss: 0.18 }
       : { r: 30, top: '#ffffff', bottom: '#e1eaff', border: '#ffffff', borderW: 3, shadow: 0.35, shadowY: 10, blur: 16, gloss: 0.5 });
-    const letterColor = tab === '자음' ? (dark ? 0x9fd0ff : 0x1d3f9e) : (dark ? 0xffa8c6 : 0xd6406a);
-    const glowColor = tab === '자음' ? 0x5aa9ff : 0xff6f9f;
+    const letterColor = first ? (dark ? 0x9fd0ff : 0x1d3f9e) : (dark ? 0xffa8c6 : 0xd6406a);
+    const glowColor = first ? 0x5aa9ff : 0xff6f9f;
 
     list.forEach((chr, idx) => {
       const row = Math.floor(idx / perRow), col = idx % perRow;
@@ -199,13 +246,14 @@ export class MenuScene extends Scene {
       const glow = glowSprite(glowColor, 2.0, 0);
       card.addChild(glow);
       const bg = new Sprite(panel.tex); bg.anchor.set(0.5); card.addChild(bg);
-      const t = label(chr, 96, letterColor, { shadow: dark ? 0x000000 : 0x7090d0, shadowA: dark ? 0.5 : 0.25, shadowD: 4 });
-      t.y = -14;
+      const t = label(chr, Math.round(96 * k), letterColor, { shadow: dark ? 0x000000 : 0x7090d0, shadowA: dark ? 0.5 : 0.25, shadowD: 4 });
+      t.y = -14 * k;
       card.addChild(t);
 
       // 자동차 대수 칩
       const chip = new Container();
-      chip.y = 50;
+      chip.y = 50 * k;
+      chip.scale.set(Math.max(0.85, k));
       const chipBg = new Graphics().roundRect(-40, -15, 80, 30, 15)
         .fill({ color: dark ? 0x0a1230 : 0x1d3f9e, alpha: dark ? 0.75 : 0.12 });
       chip.addChild(chipBg);
@@ -249,6 +297,15 @@ export class MenuScene extends Scene {
   // ── 단어 입력 (HTML) ──
   _showWordUI() {
     const el = document.getElementById('wordUI');
+    const lang = L();
+    el.querySelector('.word-title').textContent = lang.wordTitle;
+    const inputEl = document.getElementById('wordInput');
+    inputEl.placeholder = lang.placeholder;
+    inputEl.maxLength = lang.max;
+    if (inputEl.value && !lang.valid.test(inputEl.value.trim())) inputEl.value = '';
+    const chipsEl = document.getElementById('wordChips');
+    chipsEl.innerHTML = '';
+    lang.chips.forEach(w => { const b = document.createElement('button'); b.dataset.word = w; b.textContent = w; chipsEl.appendChild(b); });
     el.hidden = false;
     el.classList.remove('show');
     void el.offsetWidth;
@@ -286,8 +343,9 @@ export class MenuScene extends Scene {
     const raw = input.value.trim().replace(/\s+/g, '');
     if (!raw) { err.textContent = '글자를 입력해 주세요'; return; }
     const chars = [...raw];
-    if (chars.length > 5) { err.textContent = '최대 5글자까지 할 수 있어요'; return; }
-    if (!chars.every(c => /[가-힣ㄱ-ㅎㅏ-ㅣ]/.test(c))) { err.textContent = '한글만 입력해 주세요'; return; }
+    const lang = L();
+    if (chars.length > lang.max) { err.textContent = `최대 ${lang.max}글자까지 할 수 있어요`; return; }
+    if (!lang.valid.test(raw)) { err.textContent = lang.invalidMsg; return; }
     err.textContent = '';
     unlockAudio();
     input.blur();

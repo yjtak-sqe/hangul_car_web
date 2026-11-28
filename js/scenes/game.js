@@ -3,13 +3,13 @@ import { Scene } from './scene.js';
 import { DW, DH, state } from '../config.js';
 import { THEMES, TEX, bakeToyBox, bakePanel, bakeGift } from '../art.js';
 import { randomVehicles, vehicleInfo } from '../vehicles.js';
-import { CHAR_GROUPS } from '../data.js';
+import { CHAR_GROUPS, LANGS } from '../data.js';
 import { buildLayout, GLYPH_S } from '../strokes.js';
 import { bakeParkingLot } from '../lot.js';
 import { Ease } from '../tween.js';
-import { Button, BTN, label, speakerIcon, checkIcon, glowSprite } from '../ui.js';
+import { Button, BTN, label, speakerIcon, checkIcon, glowSprite, musicIcon } from '../ui.js';
 import { CarView, Particles } from '../fx.js';
-import { playBgm, stopBgm, speak, sfx, unlockAudio } from '../audio.js';
+import { playBgm, stopBgm, speak, sfx, unlockAudio, isMusicOn, setMusic } from '../audio.js';
 import { MenuScene } from './menu.js';
 
 // 배치 영역 (설계 좌표)
@@ -360,12 +360,26 @@ export class GameScene extends Scene {
     const back = new Button(this.world.tweens, {
       w: 150, h: 60, text: '◀ 메뉴', size: 26, colors: BTN.dark, border: 'rgba(255,255,255,0.4)',
       onTap: () => {
-        if (this.wordMode) state.tab = '자음';
+        if (this.wordMode) state.tab = LANGS[state.lang].tabs[0];
         this.world.goto(MenuScene);
       },
     });
     back.position.set(24 + 75, 48);
     ui.addChild(back);
+
+    // 음악 켜기/끄기
+    const mkMusic = () => {
+      if (this.musicBtn) this.musicBtn.destroy({ children: true });
+      const on = isMusicOn();
+      const b = new Button(this.world.tweens, {
+        w: 60, h: 60, colors: on ? BTN.purple : BTN.dark, icon: musicIcon(28, on), border: 'rgba(255,255,255,0.4)',
+        onTap: () => { setMusic(!isMusicOn()); mkMusic(); },
+      });
+      b.position.set(214, 48);
+      ui.addChild(b);
+      this.musicBtn = b;
+    };
+    mkMusic();
 
     // 진행 막대
     const pw = 300, ph = 56;
@@ -771,7 +785,7 @@ export class GameScene extends Scene {
       speak(w);
       btn('🔊 단어 읽기', BTN.teal, -210, 150, () => speak(w), 190);
       btn('🔄 다시 하기', BTN.green, 0, 150, () => { state.wordIdx = 0; go(GameScene, { ch: word[0], wordMode: true }); }, 190);
-      btn('메뉴로 ▶', BTN.blue, 210, 150, () => { state.tab = '자음'; go(MenuScene); }, 190);
+      btn('메뉴로 ▶', BTN.blue, 210, 150, () => { state.tab = LANGS[state.lang].tabs[0]; go(MenuScene); }, 190);
     } else if (isWord) {
       addText(`${state.wordIdx + 1} / ${word.length} 완성!`, 36, 0x5a3a00, -ph / 2 + 70);
       bigLetter(this.ch, 150);
@@ -793,7 +807,7 @@ export class GameScene extends Scene {
       btn('🔊 다시 읽기', BTN.teal, -210, 150, () => speak(this.ch), 190);
       btn('🔄 다시 하기', BTN.green, 0, 150, () => go(GameScene, { ch: this.ch }), 190);
       btn('다음 글자 ▶', BTN.blue, 210, 150, () => {
-        const list = CHAR_GROUPS[state.tab] || CHAR_GROUPS['자음'];
+        const list = CHAR_GROUPS[state.tab] || CHAR_GROUPS[LANGS[state.lang].tabs[0]];
         const i = list.indexOf(this.ch);
         go(GameScene, { ch: list[(i + 1) % list.length] });
       }, 190);

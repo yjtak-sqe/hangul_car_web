@@ -1,30 +1,78 @@
 // 배경음악 · 음성(TTS) · 효과음
 import { JAMO_SAY } from './data.js';
+import { Tune } from './music.js';
 
 // ── 배경음악 ────────────────────────────────────────────────
-const BGM = {
+// 1) music/ 폴더에 그 글자 노래 파일이 있으면 그 노래를 재생
+//    한글: music/<이름>송.mp3 (예: 비읍송.mp3, 아송.mp3)   알파벳: music/abc_<소문자>.mp3 (예: abc_a.mp3)
+// 2) 없으면 게임 안 작곡기(music.js)가 글자마다 다른 멜로디로 연주
+const BGM_FILES = {
   'ㄱ': ['music/기역송_1.mp3', 'music/기역송_2.mp3'],
-  'ㄴ': ['music/니은송.mp3'],
-  'ㄷ': ['music/디귿송.mp3'],
-  'ㄹ': ['music/리을송.mp3'],
-  'ㅁ': ['music/미음송.mp3'],
 };
+function songFiles(ch) {
+  if (BGM_FILES[ch]) return BGM_FILES[ch];
+  if (JAMO_SAY[ch]) return [`music/${JAMO_SAY[ch]}송.mp3`];
+  if (/^[A-Za-z]$/.test(ch)) return [`music/abc_${ch.toLowerCase()}.mp3`];
+  return [];
+}
+
 let bgmAudio = null;
+let tune = null, tuneGain = null;
+let musicOn = (() => { try { return localStorage.getItem('hangulCar.music') !== '0'; } catch { return true; } })();
+let lastCh = null;
+
+export function isMusicOn() { return musicOn; }
+export function setMusic(on) {
+  musicOn = on;
+  try { localStorage.setItem('hangulCar.music', on ? '1' : '0'); } catch { /* 무시 */ }
+  if (on) { if (lastCh) playBgm(lastCh); } else stopBgm(true);
+}
+
+function startTune(ch) {
+  unlockAudio();
+  if (!ctx) return;
+  tuneGain = ctx.createGain();
+  tuneGain.gain.value = 0.0001;
+  tuneGain.gain.exponentialRampToValueAtTime(0.55, ctx.currentTime + 0.8);
+  tuneGain.connect(master);
+  tune = new Tune(ctx, tuneGain, ch);
+  tune.start();
+}
 
 export function playBgm(ch) {
-  stopBgm();
-  const tracks = BGM[ch];
-  if (!tracks) return;
-  const src = tracks[Math.floor(Math.random() * tracks.length)];
-  bgmAudio = new Audio(src);
-  bgmAudio.loop = true;
-  bgmAudio.volume = 0.35;
-  bgmAudio.play().catch(() => {});
+  stopBgm(true);
+  lastCh = ch;
+  if (!musicOn) return;
+  const files = songFiles(ch);
+  if (!files.length) { startTune(ch); return; }
+  const a = new Audio(files[Math.floor(Math.random() * files.length)]);
+  a.loop = true;
+  a.volume = 0.35;
+  bgmAudio = a;
+  // 노래 파일이 없으면(404) 작곡기로
+  a.addEventListener('error', () => { if (bgmAudio === a) { bgmAudio = null; startTune(ch); } });
+  a.play().catch(() => {});
 }
 
-export function stopBgm() {
+export function stopBgm(keepCh = false) {
+  if (!keepCh) lastCh = null;
   if (bgmAudio) { bgmAudio.pause(); bgmAudio = null; }
+  if (tune) { tune.stop(); tune = null; }
+  if (tuneGain && ctx) {
+    const g = tuneGain;
+    g.gain.cancelScheduledValues(ctx.currentTime);
+    g.gain.setValueAtTime(Math.max(0.0001, g.gain.value), ctx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.25);
+    setTimeout(() => g.disconnect(), 400);
+    tuneGain = null;
+  }
 }
+
+// 화면을 벗어나면 음악 멈춤 (휴대폰에서 다른 앱으로 갔을 때)
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) { if (bgmAudio) bgmAudio.pause(); if (ctx && ctx.state === 'running') ctx.suspend(); }
+  else { if (bgmAudio && musicOn) bgmAudio.play().catch(() => {}); if (ctx && ctx.state === 'suspended') ctx.resume(); }
+});
 
 // ── 음성 (MeloTTS 서버 → 실패하면 브라우저 내장 음성) ─────────
 // 집 서버(docker tts-server, 포트 8093)에서 열었을 때만 MeloTTS 사용.
@@ -38,30 +86,49 @@ let ttsServerOk = !location.hostname.endsWith('github.io') || params.has('tts');
 
 // 기기마다 기본 음성이 달라서, 품질 좋은 한국어 음성을 이름으로 골라 고정한다.
 // (데스크톱 크롬: Google 한국의 / 엣지: SunHi·InJoon 온라인 / 애플: Yuna / 윈도우: Heami)
-const VOICE_PREF = [/Google\s*한국/i, /SunHi|InJoon|Hyunsu|Online \(Natural\)/i, /Yuna/i, /Heami/i];
-let koVoice = null;
-function pickVoice() {
+const VOICE_PREF = {
+  ko: [/Google\s*한국/i, /SunHi|InJoon|Hyunsu|Online \(Natural\)/i, /Yuna/i, /Heami/i],
+  en: [/Google US English/i, /Aria|Jenny|Ana|Guy.*Online/i, /Samantha/i, /Zira/i, /Google UK English Female/i],
+};
+const voices = { ko: null, en: null };
+function pickVoice(lang) {
   if (!window.speechSynthesis) return null;
-  const vs = window.speechSynthesis.getVoices().filter(v => /^ko/i.test(v.lang));
-  for (const re of VOICE_PREF) { const v = vs.find(x => re.test(x.name)); if (v) return v; }
-  return vs[0] || null;
+  const all = window.speechSynthesis.getVoices();
+  const vs = all.filter(v => (lang === 'ko' ? /^ko/i : /^en[-_]US/i).test(v.lang));
+  const pool = vs.length ? vs : all.filter(v => new RegExp('^' + lang, 'i').test(v.lang));
+  for (const re of VOICE_PREF[lang]) { const v = pool.find(x => re.test(x.name)); if (v) return v; }
+  return pool[0] || null;
 }
 if (window.speechSynthesis) {
-  koVoice = pickVoice();
-  window.speechSynthesis.addEventListener?.('voiceschanged', () => { koVoice = pickVoice(); });
+  const refresh = () => { voices.ko = pickVoice('ko'); voices.en = pickVoice('en'); };
+  refresh();
+  window.speechSynthesis.addEventListener?.('voiceschanged', refresh);
 }
 
-function browserSpeak(text) {
+function browserSpeak(text, lang = 'ko') {
   if (!window.speechSynthesis) return;
   window.speechSynthesis.cancel();
   const u = new SpeechSynthesisUtterance(text);
-  if (!koVoice) koVoice = pickVoice();
-  if (koVoice) u.voice = koVoice;
-  u.lang = 'ko-KR'; u.rate = 0.85; u.pitch = 1.15;
+  if (!voices[lang]) voices[lang] = pickVoice(lang);
+  if (voices[lang]) u.voice = voices[lang];
+  u.lang = lang === 'ko' ? 'ko-KR' : 'en-US';
+  u.rate = lang === 'ko' ? 0.85 : 0.8;
+  u.pitch = 1.15;
   window.speechSynthesis.speak(u);
 }
 
+// 알파벳 한 글자는 글자 이름으로 읽기 (A → "ay")
+const LETTER_SAY = {
+  a: 'ay', b: 'bee', c: 'see', d: 'dee', e: 'ee', f: 'ef', g: 'jee', h: 'aitch', i: 'eye', j: 'jay',
+  k: 'kay', l: 'el', m: 'em', n: 'en', o: 'oh', p: 'pee', q: 'cue', r: 'ar', s: 'ess', t: 'tee',
+  u: 'you', v: 'vee', w: 'double you', x: 'ex', y: 'why', z: 'zee',
+};
+
 export async function speak(rawText) {
+  if (/^[A-Za-z]+$/.test(rawText)) {
+    browserSpeak(rawText.length === 1 ? LETTER_SAY[rawText.toLowerCase()] : rawText.toLowerCase(), 'en');
+    return;
+  }
   const text = JAMO_SAY[rawText] || rawText;
   if (!ttsServerOk) { browserSpeak(text); return; }
   try {

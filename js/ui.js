@@ -153,3 +153,15 @@ export function glowSprite(color, scale = 1, alpha = 1) {
   s.blendMode = 'add';
   return s;
 }
+
+export function musicIcon(size = 30, on = true, color = 0xffffff) {
+  const g = new Graphics();
+  const s = size / 30;
+  g.circle(-6 * s, 8 * s, 4.5 * s).fill(color);
+  g.circle(7 * s, 5 * s, 4.5 * s).fill(color);
+  g.rect(-2.5 * s, -11 * s, 2.6 * s, 19 * s).fill(color);
+  g.rect(10.4 * s, -14 * s, 2.6 * s, 19 * s).fill(color);
+  g.poly([-2.5 * s, -11 * s, 13 * s, -14 * s, 13 * s, -9 * s, -2.5 * s, -6 * s]).fill(color);
+  if (!on) g.moveTo(-14 * s, -14 * s).lineTo(14 * s, 14 * s).stroke({ width: 3.5 * s, color: 0xff5c5c, cap: 'round' });
+  return g;
+}
