@@ -154,7 +154,7 @@ export function renderPatrolCar3D(opt = {}) {
   tg.fillStyle = '#1a2a5a'; tg.fillText('POLICE', 256, 68);
   const tex = new THREE.CanvasTexture(tc); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
   const decal = new THREE.Mesh(new THREE.PlaneGeometry(1.05, 0.26), new THREE.MeshBasicMaterial({ map: tex, transparent: true, side: THREE.DoubleSide }));
-  decal.rotation.x = -Math.PI / 2; decal.rotation.z = Math.PI;   // 앞(아래)에서 바로 읽히게
+  decal.rotation.x = -Math.PI / 2;   // 화면에서 바로 읽히게
   decal.position.set(0, 0.875, 1.6);
   car.add(decal);
   scene.add(car);
