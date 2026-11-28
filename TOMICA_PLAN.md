@@ -9,9 +9,9 @@
 마지막: 새 이름 음성 만들기 (tools/voice-google.html, voice-list.json 에 추가) → voice/ 갱신.
 
 ## 배치 1: 맛있는·재미난 트럭
-- [ ] cake 케이크트럭 · [ ] donut 도넛트럭 · [ ] burger 햄버거트럭 · [ ] fries 감자튀김트럭
-- [ ] aquarium 수족관트럭 · [ ] bottle 음료병트럭 · [ ] animaltruck 동물운반차 · [ ] fossil 화석운반차
-- [ ] snackwagon 과자왜건
+- [x] cake 케이크트럭 · [x] donut 도넛트럭 · [x] burger 햄버거트럭 · [x] fries 감자튀김트럭
+- [x] aquarium 수족관트럭 · [x] bottle 음료병트럭 · [x] animaltruck 동물운반차 · [x] fossil 화석운반차
+- [x] snackwagon 과자왜건 (꾸러미: 냠냠 맛있는 트럭, 신기한 운반 트럭)
 
 ## 배치 2: 특수 작업차
 - [ ] wing 윙바디트럭 · [ ] roadsafety 도로작업차 · [ ] sprinkler 살수차 · [ ] deicer 제설제살포차
