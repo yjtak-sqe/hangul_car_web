@@ -14,9 +14,9 @@
 - [x] snackwagon 과자왜건 (꾸러미: 냠냠 맛있는 트럭, 신기한 운반 트럭)
 
 ## 배치 2: 특수 작업차
-- [ ] wing 윙바디트럭 · [ ] roadsafety 도로작업차 · [ ] sprinkler 살수차 · [ ] deicer 제설제살포차
-- [ ] landscaping 조경트럭 · [ ] keitruck 경트럭 · [ ] concretepump 콘크리트펌프카 · [ ] trailerdump 트레일러덤프
-- [ ] lowboy 중장비운반트레일러 · [ ] shinkansen 고속열차운반차
+- [x] wing 윙바디트럭 · [x] roadsafety 도로작업차 · [x] sprinkler 살수차 · [x] deicer 제설제살포차
+- [x] landscaping 조경트럭 · [x] keitruck 경트럭 · [x] concretepump 콘크리트펌프카 · [x] trailerdump 트레일러덤프
+- [x] lowboy 중장비운반트레일러 · [x] shinkansen 고속열차운반차
 
 ## 배치 3: 긴급·안전
 - [ ] unmarked 잠복경찰차 · [ ] bigambulance 대형구급차 · [ ] racecontrol 레이스관리차 · [ ] disasterjeep 재난대응지프
