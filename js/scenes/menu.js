@@ -24,6 +24,7 @@ export class MenuScene extends Scene {
     this._themeButtons();
     this._fullscreenButton();
     this._langToggle();
+    this._garageButton();
     if (!TABS_().includes(state.tab)) state.tab = TABS_()[0];
     this._tabs(theme);
     this.cards = null;
@@ -141,6 +142,16 @@ export class MenuScene extends Scene {
       c.addChild(hit);
     });
     this.view.addChild(c);
+  }
+
+  // ── 자동차 도감 ──
+  _garageButton() {
+    const b = new Button(this.world.tweens, {
+      w: 136, h: 64, text: '🚗 도감', size: 26, colors: BTN.orange, border: 'rgba(255,255,255,0.7)',
+      onTap: () => { location.href = 'garage.html'; },
+    });
+    b.position.set(DW - 52 - 2 * 82 - 118, 50);
+    this.view.addChild(b);
   }
 
   _fullscreenButton() {

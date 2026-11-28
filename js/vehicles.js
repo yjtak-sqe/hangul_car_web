@@ -1726,6 +1726,8 @@ export function vehicleWidth(id) { return T[vehicleInfo(id).type].W; }
 /** 차종별 실제 크기 느낌 (경차는 작게, 버스는 크게) */
 export function vehicleSize(id) { return T[vehicleInfo(id).type].size ?? 1; }
 export const TYPE_COUNT = Object.keys(T).length;
+/** 도감용: 차종 목록 [{ type, name, size, fixed }] */
+export const TYPES = Object.entries(T).map(([type, d]) => ({ type, name: d.name, size: d.size ?? 1, fixed: !!d.fixed }));
 
 export const VEHICLE_COUNT = CATALOG.length;
 const BY_ID = Object.fromEntries(CATALOG.map(v => [v.id, v]));

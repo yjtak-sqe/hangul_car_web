@@ -27,11 +27,17 @@ for f in sorted((root / 'js').rglob('*.js')):
     imports[rel] = f'{rel}?v={ver}'
 block = '<script type="importmap">\n' + json.dumps({'imports': imports}, ensure_ascii=False, indent=1) + '\n</script>'
 
-html = (root / 'index.html').read_text(encoding='utf-8')
-html = re.sub(r'<script type="importmap">.*?</script>', block, html, flags=re.S)
-html = re.sub(r'<script type="module" src="[^"]*"></script>', f'<script type="module" src="js/main.js?v={ver}"></script>', html)
-html = re.sub(r'<meta name="app-version" content="[^"]*">', f'<meta name="app-version" content="{ver}">', html)
-if 'name="app-version"' not in html:
-    html = html.replace('<meta charset="UTF-8">', f'<meta charset="UTF-8">\n<meta name="app-version" content="{ver}">')
-(root / 'index.html').write_text(html, encoding='utf-8')
+def rewrite(name, entry):
+    path = root / name
+    html = path.read_text(encoding='utf-8')
+    html = re.sub(r'<script type="importmap">.*?</script>', block, html, flags=re.S)
+    if entry:
+        html = re.sub(r'<script type="module" src="[^"]*"></script>', f'<script type="module" src="{entry}?v={ver}"></script>', html)
+    html = re.sub(r'<meta name="app-version" content="[^"]*">', f'<meta name="app-version" content="{ver}">', html)
+    if 'name="app-version"' not in html:
+        html = html.replace('<meta charset="UTF-8">', f'<meta charset="UTF-8">\n<meta name="app-version" content="{ver}">')
+    path.write_text(html, encoding='utf-8')
+
+rewrite('index.html', 'js/main.js')
+rewrite('garage.html', None)
 print('version', ver, '-', len(imports), 'modules')
