@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
 <meta charset="UTF-8">
-<meta name="app-version" content="1.5">
+<meta name="app-version" content="1.6">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>자동차 도감 - 자동차 주차 한글</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22%3E%3Ctext y=%22.9em%22 font-size=%2290%22%3E%F0%9F%9A%97%3C/text%3E%3C/svg%3E">
@@ -12,23 +12,23 @@
 <script type="importmap">
 {
  "imports": {
-  "pixi.js": "./lib/pixi.min.mjs?v=1.5",
-  "./js/art.js": "./js/art.js?v=1.5",
-  "./js/audio.js": "./js/audio.js?v=1.5",
-  "./js/background.js": "./js/background.js?v=1.5",
-  "./js/config.js": "./js/config.js?v=1.5",
-  "./js/data.js": "./js/data.js?v=1.5",
-  "./js/fx.js": "./js/fx.js?v=1.5",
-  "./js/lot.js": "./js/lot.js?v=1.5",
-  "./js/main.js": "./js/main.js?v=1.5",
-  "./js/music.js": "./js/music.js?v=1.5",
-  "./js/scenes/game.js": "./js/scenes/game.js?v=1.5",
-  "./js/scenes/menu.js": "./js/scenes/menu.js?v=1.5",
-  "./js/scenes/scene.js": "./js/scenes/scene.js?v=1.5",
-  "./js/strokes.js": "./js/strokes.js?v=1.5",
-  "./js/tween.js": "./js/tween.js?v=1.5",
-  "./js/ui.js": "./js/ui.js?v=1.5",
-  "./js/vehicles.js": "./js/vehicles.js?v=1.5"
+  "pixi.js": "./lib/pixi.min.mjs?v=1.6",
+  "./js/art.js": "./js/art.js?v=1.6",
+  "./js/audio.js": "./js/audio.js?v=1.6",
+  "./js/background.js": "./js/background.js?v=1.6",
+  "./js/config.js": "./js/config.js?v=1.6",
+  "./js/data.js": "./js/data.js?v=1.6",
+  "./js/fx.js": "./js/fx.js?v=1.6",
+  "./js/lot.js": "./js/lot.js?v=1.6",
+  "./js/main.js": "./js/main.js?v=1.6",
+  "./js/music.js": "./js/music.js?v=1.6",
+  "./js/scenes/game.js": "./js/scenes/game.js?v=1.6",
+  "./js/scenes/menu.js": "./js/scenes/menu.js?v=1.6",
+  "./js/scenes/scene.js": "./js/scenes/scene.js?v=1.6",
+  "./js/strokes.js": "./js/strokes.js?v=1.6",
+  "./js/tween.js": "./js/tween.js?v=1.6",
+  "./js/ui.js": "./js/ui.js?v=1.6",
+  "./js/vehicles.js": "./js/vehicles.js?v=1.6"
  }
 }
 </script>
@@ -115,6 +115,7 @@ h1 small { font-size: 18px; color: #ffe066; margin-left: 8px; }
 
 <script type="module">
 import { TYPES, CATALOG, BUNDLES, vehicleTexture, VEHICLE_COUNT } from './js/vehicles.js';
+import { speak } from './js/audio.js';
 
 const grid = document.getElementById('grid');
 const chips = document.getElementById('chips');
@@ -185,15 +186,7 @@ function open(t) {
   modal.classList.add('show');
   say(t.name);
 }
-function say(text) {
-  if (!window.speechSynthesis) return;
-  speechSynthesis.cancel();
-  const u = new SpeechSynthesisUtterance(text);
-  u.lang = 'ko-KR'; u.rate = 0.9; u.pitch = 1.15;
-  const v = speechSynthesis.getVoices().find(v => /^ko/i.test(v.lang));
-  if (v) u.voice = v;
-  speechSynthesis.speak(u);
-}
+function say(text) { speak(text); }
 document.getElementById('mClose').onclick = () => modal.classList.remove('show');
 document.getElementById('mSay').onclick = () => current && say(current.name);
 modal.onclick = e => { if (e.target === modal) modal.classList.remove('show'); };

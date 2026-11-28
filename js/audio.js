@@ -124,12 +124,65 @@ const LETTER_SAY = {
   u: 'you', v: 'vee', w: 'double you', x: 'ex', y: 'why', z: 'zee',
 };
 
+// ── 미리 만든 음성 파일 (voice/index.json) ────────────────────
+// Google Cloud Text-to-Speech(Chirp 3 HD)로 미리 만들어 둔 mp3. 어느 기기에서나 같은 목소리.
+// 1) 말할 내용 전체가 파일로 있으면 그 파일
+// 2) 짧은 한글 단어는 글자(음절) 파일을 이어서
+// 3) 그래도 없으면 브라우저 음성
+let voiceIndex = null;
+const voiceReady = fetch('voice/index.json').then(r => r.ok ? r.json() : null).then(j => { voiceIndex = j; }).catch(() => {});
+const clipCache = {};
+let voiceToken = 0;
+
+function clip(path) {
+  if (!clipCache[path]) { const a = new Audio('voice/' + path); a.preload = 'auto'; clipCache[path] = a; }
+  return clipCache[path];
+}
+function playClip(path, token) {
+  return new Promise(res => {
+    if (token !== voiceToken) return res(false);
+    const a = clip(path);
+    a.currentTime = 0;
+    a.onended = () => res(true);
+    a.onerror = () => res(false);
+    a.play().catch(() => res(false));
+  });
+}
+function stopVoice() {
+  voiceToken++;
+  for (const a of Object.values(clipCache)) { if (!a.paused) a.pause(); }
+  if (ttsAudio) ttsAudio.pause();
+  if (window.speechSynthesis) window.speechSynthesis.cancel();
+}
+
+/** 미리 만든 음성으로 말하기. 성공하면 true */
+async function speakFile(text, lang) {
+  await voiceReady;
+  if (!voiceIndex) return false;
+  const table = voiceIndex[lang] || {};
+  const key = lang === 'en' ? (text.length === 1 ? text.toUpperCase() : text.toLowerCase()) : text;
+  stopVoice();
+  const token = voiceToken;
+  if (table[key]) return playClip(table[key], token);
+  if (lang === 'ko' && !/\s/.test(key) && key.length <= 4 && [...key].every(c => table[c])) {
+    for (const c of key) {
+      const ok = await playClip(table[c], token);
+      if (!ok) return token === voiceToken ? false : true;
+    }
+    return true;
+  }
+  return false;
+}
+
 export async function speak(rawText) {
-  if (/^[A-Za-z]+$/.test(rawText)) {
-    browserSpeak(rawText.length === 1 ? LETTER_SAY[rawText.toLowerCase()] : rawText.toLowerCase(), 'en');
+  const raw = String(rawText).trim();
+  if (/^[A-Za-z]+$/.test(raw)) {
+    if (await speakFile(raw, 'en')) return;
+    browserSpeak(raw.length === 1 ? LETTER_SAY[raw.toLowerCase()] : raw.toLowerCase(), 'en');
     return;
   }
-  const text = JAMO_SAY[rawText] || rawText;
+  const text = JAMO_SAY[raw] || raw;
+  if (await speakFile(text, 'ko')) return;
   if (!ttsServerOk) { browserSpeak(text); return; }
   try {
     let url = ttsCache[text];
