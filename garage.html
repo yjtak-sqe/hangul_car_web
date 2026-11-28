@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
 <meta charset="UTF-8">
-<meta name="app-version" content="1.18">
+<meta name="app-version" content="1.19">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>자동차 도감 - 자동차 주차 한글</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22%3E%3Ctext y=%22.9em%22 font-size=%2290%22%3E%F0%9F%9A%97%3C/text%3E%3C/svg%3E">
@@ -12,23 +12,23 @@
 <script type="importmap">
 {
  "imports": {
-  "pixi.js": "./lib/pixi.min.mjs?v=1.18",
-  "./js/art.js": "./js/art.js?v=1.18",
-  "./js/audio.js": "./js/audio.js?v=1.18",
-  "./js/background.js": "./js/background.js?v=1.18",
-  "./js/config.js": "./js/config.js?v=1.18",
-  "./js/data.js": "./js/data.js?v=1.18",
-  "./js/fx.js": "./js/fx.js?v=1.18",
-  "./js/lot.js": "./js/lot.js?v=1.18",
-  "./js/main.js": "./js/main.js?v=1.18",
-  "./js/music.js": "./js/music.js?v=1.18",
-  "./js/scenes/game.js": "./js/scenes/game.js?v=1.18",
-  "./js/scenes/menu.js": "./js/scenes/menu.js?v=1.18",
-  "./js/scenes/scene.js": "./js/scenes/scene.js?v=1.18",
-  "./js/strokes.js": "./js/strokes.js?v=1.18",
-  "./js/tween.js": "./js/tween.js?v=1.18",
-  "./js/ui.js": "./js/ui.js?v=1.18",
-  "./js/vehicles.js": "./js/vehicles.js?v=1.18"
+  "pixi.js": "./lib/pixi.min.mjs?v=1.19",
+  "./js/art.js": "./js/art.js?v=1.19",
+  "./js/audio.js": "./js/audio.js?v=1.19",
+  "./js/background.js": "./js/background.js?v=1.19",
+  "./js/config.js": "./js/config.js?v=1.19",
+  "./js/data.js": "./js/data.js?v=1.19",
+  "./js/fx.js": "./js/fx.js?v=1.19",
+  "./js/lot.js": "./js/lot.js?v=1.19",
+  "./js/main.js": "./js/main.js?v=1.19",
+  "./js/music.js": "./js/music.js?v=1.19",
+  "./js/scenes/game.js": "./js/scenes/game.js?v=1.19",
+  "./js/scenes/menu.js": "./js/scenes/menu.js?v=1.19",
+  "./js/scenes/scene.js": "./js/scenes/scene.js?v=1.19",
+  "./js/strokes.js": "./js/strokes.js?v=1.19",
+  "./js/tween.js": "./js/tween.js?v=1.19",
+  "./js/ui.js": "./js/ui.js?v=1.19",
+  "./js/vehicles.js": "./js/vehicles.js?v=1.19"
  }
 }
 </script>
@@ -40,7 +40,7 @@ body {
   color: #fff; min-height: 100vh; -webkit-tap-highlight-color: transparent;
 }
 header {
-  position: sticky; top: 0; z-index: 5; padding: 14px 18px 10px;
+  position: relative; z-index: 5; padding: 14px 18px 10px;
   background: linear-gradient(180deg, rgba(15,24,56,.96), rgba(15,24,56,.86));
   backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
   border-bottom: 1px solid rgba(255,255,255,.15);
@@ -52,7 +52,7 @@ header {
 }
 h1 { font-size: 30px; font-weight: normal; text-shadow: 0 3px 8px rgba(0,0,40,.5); }
 h1 small { font-size: 18px; color: #ffe066; margin-left: 8px; }
-#chips { display: flex; gap: 8px; overflow-x: auto; padding: 12px 2px 4px; scrollbar-width: none; }
+#chips { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px 2px 4px; }
 #chips::-webkit-scrollbar { display: none; }
 .chip {
   flex: none; font: inherit; font-size: 17px; color: #fff; cursor: pointer;
@@ -124,6 +124,10 @@ import { TYPES, CATALOG, BUNDLES, vehicleTexture, VEHICLE_COUNT } from './js/veh
 import { speak } from './js/audio.js';
 
 const grid = document.getElementById('grid');
+// 게임 화면 위에 띄워졌을 때: '게임으로' 는 창 닫기
+if (new URLSearchParams(location.search).has('embed')) {
+  document.querySelector('.back').addEventListener('click', e => { e.preventDefault(); parent.postMessage('closeGarage', '*'); });
+}
 const chips = document.getElementById('chips');
 document.getElementById('count').textContent = `${TYPES.length}종 · 색깔까지 ${VEHICLE_COUNT}가지`;
 

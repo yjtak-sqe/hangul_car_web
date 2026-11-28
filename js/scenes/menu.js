@@ -148,7 +148,7 @@ export class MenuScene extends Scene {
   _garageButton() {
     const b = new Button(this.world.tweens, {
       w: 136, h: 64, text: '🚗 도감', size: 26, colors: BTN.orange, border: 'rgba(255,255,255,0.7)',
-      onTap: () => { location.href = 'garage.html'; },
+      onTap: () => openGarage(),
     });
     b.position.set(DW - 52 - 2 * 82 - 118, 50);
     this.view.addChild(b);
@@ -381,4 +381,16 @@ export class MenuScene extends Scene {
       document.getElementById('wordChips').removeEventListener('click', this._onChip);
     }
   }
+}
+
+// 도감은 페이지를 옮기지 않고 같은 화면 위에 띄운다 (전체 화면이 풀리지 않도록)
+function openGarage() {
+  if (document.getElementById('garageFrame')) return;
+  const f = document.createElement('iframe');
+  f.id = 'garageFrame';
+  f.src = 'garage.html?embed=1';
+  f.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;border:0;z-index:9999;background:#0f1838';
+  const close = e => { if (e.data === 'closeGarage') { f.remove(); window.removeEventListener('message', close); } };
+  window.addEventListener('message', close);
+  document.body.appendChild(f);
 }
