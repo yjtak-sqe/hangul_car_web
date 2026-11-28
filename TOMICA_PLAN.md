@@ -43,8 +43,8 @@
 - [x] silhouette 실루엣레이서 · [x] lemans 내구레이스카 · [x] sixwheel 6바퀴경주차 · [x] raceteam 경주차운반트럭 · [x] mini4wd 미니카
 
 ## 배치 7: 스포츠카 종류·도로 서비스
-- [ ] popup 팝업라이트스포츠카 · [ ] classicmini 꼬마클래식카 · [ ] steeltruck 각진전기트럭 · [ ] safetycar 세이프티카
-- [ ] signcar 표지판차 · [ ] mountainrescue 산악구조차 · [ ] roadservice 긴급출동서비스카 · [ ] roadpatrol 도로순찰차
+- [x] popup 팝업라이트스포츠카 · [x] classicmini 꼬마클래식카 · [x] steeltruck 각진전기트럭 · [x] safetycar 세이프티카
+- [x] signcar 표지판차 · [x] mountainrescue 산악구조차 · [x] roadservice 긴급출동서비스카 · [x] roadpatrol 도로순찰차
 
 ## 배치 8: 기프트 세트 테마
-- [ ] fishtruck 생선트럭 · [ ] dinotruck 공룡운반차 · [ ] poletrailer 장대화물트레일러 · [ ] icetrailer 아이스크림트레일러
+- [x] fishtruck 생선트럭 · [x] dinotruck 공룡운반차 · [x] poletrailer 장대화물트레일러 · [x] icetrailer 아이스크림트레일러

@@ -2615,6 +2615,165 @@ T.mini4wd = {
   },
 };
 
+// ── 2차 배치 7: 스포츠카 종류·도로 서비스 ──
+T.popup = {
+  name: '팝업라이트스포츠카', W: 60, draw: (g, W, c) => {
+    const p = passenger(g, W, c, { hood: 46, ws: 18, roof: 28, rear: 16, r: 10, ax2: 0.22, noGrille: true, lamp: { w: 1, h: 1, inset: -20 } });
+    // 본넷 위로 올라온 네모 전조등 두 개
+    for (const x of [7, W - 21]) {
+      g.save(); g.shadowColor = 'rgba(0,0,0,0.5)'; g.shadowBlur = 3; g.shadowOffsetY = 2;
+      rr(g, x, VEH_LEN - 22, 14, 9, 2); g.fillStyle = shade(c, -0.1); g.fill(); g.restore();
+      rr(g, x + 1.5, VEH_LEN - 15.5, 11, 2.5, 1); g.fillStyle = '#fff6c8'; g.fill();
+    }
+    rr(g, 4, 4, W - 8, 5, 2); g.fillStyle = '#16171a'; g.fill();      // 뒤 날개
+  },
+};
+T.classicmini = {
+  name: '꼬마클래식카', W: 52, size: 0.75, draw: (g, W, c) => {
+    passenger(g, W, c, { hood: 26, ws: 16, roof: 56, rear: 10, r: 14, ax2: 0.16, ax1: 0.84, roofColor: '#f4f6f8', tw: 7, tl: 18 });
+    // 동그란 전조등, 크롬 범퍼
+    for (const x of [11, W - 11]) { circle(g, x, VEH_LEN - 9, 4.5); g.fillStyle = '#fff6c8'; g.fill(); g.strokeStyle = '#ccc'; g.lineWidth = 1.2; g.stroke(); }
+    rr(g, 2, VEH_LEN - 3, W - 4, 3, 1.5); g.fillStyle = '#d9dee4'; g.fill();
+    rr(g, 2, 0, W - 4, 3, 1.5); g.fill();
+  },
+};
+T.steeltruck = {
+  name: '각진전기트럭', W: 64, fixed: ['#c9ced6'], draw: (g, W, c) => {
+    const H = VEH_LEN;
+    wheels(g, W, [H * 0.2, H * 0.78], { tw: 10, tl: 26 });
+    // 삼각형 지붕선: 앞에서 가운데로 올라갔다가 뒤로 길게 내려옴
+    g.save(); g.shadowColor = 'rgba(0,0,0,0.5)'; g.shadowBlur = 8; g.shadowOffsetX = 2; g.shadowOffsetY = 5;
+    g.beginPath(); g.moveTo(2, 4); g.lineTo(W - 2, 4); g.lineTo(W - 2, H - 8); g.lineTo(W - 8, H - 2); g.lineTo(8, H - 2); g.lineTo(2, H - 8); g.closePath();
+    const mg = g.createLinearGradient(0, 0, W, 0); mg.addColorStop(0, '#8d949d'); mg.addColorStop(0.35, '#e8ebef'); mg.addColorStop(0.5, '#b7bec7'); mg.addColorStop(1, '#7a818a');
+    g.fillStyle = mg; g.fill(); g.restore();
+    g.lineWidth = 1; g.strokeStyle = '#555'; g.stroke();
+    // 큰 유리 지붕 (각진)
+    glass(g, () => trap(g, 10, W - 10, 40, 8, W - 8, 96), 8, 40, W - 16, 56);
+    line(g, 2, 96, W - 2, 96, 'rgba(0,0,0,0.4)', 1.2);
+    rr(g, 6, H - 7, W - 12, 3, 1); g.fillStyle = '#ffffff'; g.fill();      // 한 줄 전조등
+    rr(g, 6, 5, W - 12, 2.5, 1); g.fillStyle = '#ff3030'; g.fill();
+    rr(g, 8, 10, W - 16, 26, 2); g.fillStyle = '#5a6068'; g.fill();          // 짐칸 덮개
+  },
+};
+T.safetycar = {
+  name: '세이프티카', W: 60, fixed: ['#f4f6f8', '#ffb300'], draw: (g, W, c) => {
+    const p = passenger(g, W, c, { hood: 42, ws: 18, roof: 30, rear: 14, r: 16, metal: true, ax2: 0.22 });
+    g.save(); rr(g, 0, 2, W, VEH_LEN - 4, 16); g.clip();
+    g.fillStyle = '#e53935'; g.fillRect(W * 0.38, 4, 5, VEH_LEN); g.fillStyle = '#1e63d0'; g.fillRect(W * 0.52, 4, 5, VEH_LEN);
+    g.restore();
+    lightbar(g, W, p.yRoof + 10, ['#ffb300', '#3ad04a']);
+    text(g, 'SAFETY', W / 2, p.yHood + 24, 7, '#111');
+  },
+};
+T.signcar = {
+  name: '표지판차', W: 60, fixed: ['#f4f6f8'], draw: (g, W, c) => {
+    const b = flatbed(g, W, c, { bed: '#f4f6f8' });
+    // 위로 세운 큰 전광 표지판
+    g.save(); g.shadowColor = 'rgba(0,0,0,0.5)'; g.shadowBlur = 5; g.shadowOffsetY = 3;
+    rr(g, b.x + 2, b.y + 8, b.w - 4, 44, 3); g.fillStyle = '#16181c'; g.fill(); g.restore();
+    text(g, '공사중', W / 2, b.y + 22, 10, '#ffb300'); text(g, '천천히', W / 2, b.y + 38, 10, '#ff6d00');
+    for (const x of [b.x + 6, b.x + b.w - 6]) { circle(g, x, b.y + 58, 3.5); g.fillStyle = '#ffb300'; g.fill(); }
+    g.save(); rr(g, 2, VEH_LEN - 46, W - 4, 6, 1); g.clip();
+    for (let x = -10; x < W + 10; x += 6) { g.fillStyle = (x / 6) % 2 ? '#e53935' : '#ffffff'; g.beginPath(); g.moveTo(x, VEH_LEN - 46); g.lineTo(x + 3, VEH_LEN - 46); g.lineTo(x + 9, VEH_LEN - 40); g.lineTo(x + 6, VEH_LEN - 40); g.fill(); }
+    g.restore();
+  },
+};
+T.mountainrescue = {
+  name: '산악구조차', W: 64, fixed: ['#e0262b'], draw: (g, W, c) => {
+    passenger(g, W, c, { hood: 28, ws: 14, roof: 62, rear: 8, r: 8, tw: 12, tl: 28, ax2: 0.2, roofColor: '#f4f6f8' });
+    // 지붕 짐받이 + 로프·들것
+    rr(g, 12, 42, W - 24, 50, 3); g.strokeStyle = '#2b2f36'; g.lineWidth = 2; g.stroke();
+    rr(g, 16, 48, W - 32, 18, 3); g.fillStyle = '#ff8a1e'; g.fill();
+    circle(g, W / 2, 80, 7); g.strokeStyle = '#ffd23f'; g.lineWidth = 2.5; g.stroke();
+    lightbar(g, W, 96);
+    rr(g, -2, VEH_LEN - 4, W + 4, 5, 2); g.fillStyle = '#2b2f36'; g.fill();      // 앞 윈치 범퍼
+  },
+};
+T.roadservice = {
+  name: '긴급출동서비스카', W: 62, fixed: ['#ffc928'], draw: (g, W, c) => {
+    const H = VEH_LEN;
+    wheels(g, W, [H * 0.14, H * 0.3, H * 0.8], { tw: 9, tl: 22 });
+    paint(g, 2, 4, W - 4, H - 46, 4, '#3a3f46', { shadow: true });
+    // 작은 견인 붐 + 고리
+    paint(g, W / 2 - 5, 6, 10, 70, 3, '#f4f6f8', {});
+    line(g, W / 2, 6, W / 2, -6, '#222', 1.5); circle(g, W / 2, -6, 3); g.strokeStyle = '#222'; g.lineWidth = 1.5; g.stroke();
+    for (const x of [8, W - 16]) { rr(g, x, 20, 8, 40, 2); g.fillStyle = '#5a6068'; g.fill(); }
+    cab(g, W, c, { len: 38, y: H - 42 });
+    lightbar(g, W, H - 36, ['#ffb300', '#ffb300']);
+  },
+};
+T.roadpatrol = {
+  name: '도로순찰차', W: 58, fixed: ['#ffc928'], draw: (g, W, c) => {
+    const p = passenger(g, W, c, { hood: 30, ws: 14, roof: 54, rear: 12, r: 12, tw: 9, tl: 25, ax2: 0.2 });
+    // 지붕 위 화살표 전광판
+    rr(g, 10, p.yRoof + 8, W - 20, 26, 3); g.fillStyle = '#16181c'; g.fill();
+    g.beginPath(); g.moveTo(16, p.yRoof + 21); g.lineTo(W - 20, p.yRoof + 21); g.moveTo(W - 26, p.yRoof + 14); g.lineTo(W - 18, p.yRoof + 21); g.lineTo(W - 26, p.yRoof + 28);
+    g.strokeStyle = '#ffb300'; g.lineWidth = 2.6; g.stroke();
+    lightbar(g, W, p.yRoof + 38, ['#ffb300', '#ffb300']);
+    g.save(); rr(g, 0, 2, W, VEH_LEN - 4, 12); g.clip(); g.fillStyle = '#16181c'; g.fillRect(0, p.yHood + 8, W, 4); g.restore();
+  },
+};
+
+// ── 2차 배치 8: 기프트 세트 테마 ──
+T.fishtruck = {
+  name: '생선트럭', W: 60, fixed: ['#1e63d0', '#f4f6f8'], draw: (g, W, c) => {
+    const b = flatbed(g, W, c, { bed: '#c9d2dc' });
+    // 얼음 위 생선 상자
+    rr(g, b.x, b.y, b.w, b.h, 3); g.fillStyle = '#e6f4fb'; g.fill();
+    for (let i = 0; i < 18; i++) { rr(g, b.x + 3 + (i * 11) % (b.w - 8), b.y + 3 + (i * 17) % (b.h - 8), 5, 4, 1); g.fillStyle = 'rgba(160,210,240,0.7)'; g.fill(); }
+    const fish = (x, y, rot, col) => {
+      g.save(); g.translate(x, y); g.rotate(rot);
+      g.beginPath(); g.ellipse(0, 0, 4, 13, 0, 0, Math.PI * 2); const fg = g.createLinearGradient(-4, 0, 4, 0);
+      fg.addColorStop(0, shade(col, -0.3)); fg.addColorStop(0.5, shade(col, 0.4)); fg.addColorStop(1, shade(col, -0.3)); g.fillStyle = fg; g.fill();
+      g.beginPath(); g.moveTo(0, -11); g.lineTo(-5, -18); g.lineTo(5, -18); g.closePath(); g.fillStyle = col; g.fill();
+      circle(g, 0, 9, 1.2); g.fillStyle = '#111'; g.fill(); g.restore();
+    };
+    fish(18, 26, 0.2, '#8fa3b8'); fish(32, 30, -0.15, '#e5735b'); fish(44, 24, 0.1, '#8fa3b8');
+    fish(20, 64, -0.1, '#e5735b'); fish(34, 70, 0.25, '#8fa3b8'); fish(46, 64, -0.2, '#d9a441');
+  },
+};
+T.dinotruck = {
+  name: '공룡운반차', W: 64, draw: (g, W, c) => {
+    const b = trailerBase(g, W, c, { deck: '#5b4a3a', cabLen: 32 });
+    // 초록 공룡 (위에서 본 등과 긴 꼬리)
+    const cx = W / 2;
+    g.save(); g.shadowColor = 'rgba(0,0,0,0.45)'; g.shadowBlur = 5; g.shadowOffsetY = 3;
+    g.beginPath(); g.ellipse(cx, b.y + 50, 15, 22, 0, 0, Math.PI * 2); g.fillStyle = '#4caf50'; g.fill();
+    g.beginPath(); g.moveTo(cx - 6, b.y + 32); g.quadraticCurveTo(cx + 10, b.y + 14, cx - 2, b.y + 2); g.quadraticCurveTo(cx + 2, b.y + 16, cx + 6, b.y + 32); g.fill();
+    g.beginPath(); g.ellipse(cx, b.y + 78, 7, 10, 0, 0, Math.PI * 2); g.fill();
+    g.restore();
+    g.fillStyle = '#2e7d32'; for (let i = 0; i < 6; i++) { g.beginPath(); g.moveTo(cx - 3, b.y + 34 + i * 6); g.lineTo(cx, b.y + 30 + i * 6); g.lineTo(cx + 3, b.y + 34 + i * 6); g.fill(); }
+    for (const s of [-1, 1]) { g.beginPath(); g.ellipse(cx + s * 15, b.y + 60, 4, 6, s * 0.3, 0, Math.PI * 2); g.fillStyle = '#43a047'; g.fill(); }
+    circle(g, cx - 3, b.y + 82, 1.4); g.fillStyle = '#111'; g.fill(); circle(g, cx + 3, b.y + 82, 1.4); g.fill();
+    // 묶은 줄
+    for (const y of [b.y + 40, b.y + 62]) line(g, b.x, y, b.x + b.w, y, '#ffb300', 1.6);
+  },
+};
+T.poletrailer = {
+  name: '장대화물트레일러', W: 60, draw: (g, W, c) => {
+    const H = VEH_LEN;
+    wheels(g, W, [H * 0.06, H * 0.16, H * 0.84], { tw: 9, tl: 16 });
+    // 앞 트럭과 뒤 대차를 잇는 긴 철근 다발
+    for (let i = 0; i < 7; i++) { const x = 10 + i * ((W - 20) / 6); rr(g, x - 2.5, 2, 5, H - 34, 2.5); const pg = g.createLinearGradient(x - 2.5, 0, x + 2.5, 0); pg.addColorStop(0, '#6b7178'); pg.addColorStop(0.5, '#d9dee4'); pg.addColorStop(1, '#5a6068'); g.fillStyle = pg; g.fill(); }
+    for (const y of [24, 60, 92]) { rr(g, 6, y, W - 12, 4, 1); g.fillStyle = '#e53935'; g.fill(); }
+    rr(g, 4, 0, W - 8, 6, 2); g.fillStyle = '#ffb300'; g.fill();
+    cab(g, W, c, { len: 30, y: H - 34 });
+  },
+};
+T.icetrailer = {
+  name: '아이스크림트레일러', W: 62, fixed: ['#5ab0ff'], draw: (g, W, c) => {
+    const b = trailerBase(g, W, c, { deck: '#e8f4ff', cabLen: 32 });
+    // 커다란 막대 아이스크림 그림
+    const cx = W / 2;
+    rr(g, cx - 3, b.y + 2, 6, 18, 2); g.fillStyle = '#e8c48a'; g.fill();
+    g.save(); g.shadowColor = 'rgba(0,0,0,0.35)'; g.shadowBlur = 4; g.shadowOffsetY = 2;
+    rr(g, cx - 16, b.y + 16, 32, 62, 12); g.fillStyle = '#5ab0ff'; g.fill(); g.restore();
+    rr(g, cx - 16, b.y + 62, 32, 16, 8); g.fillStyle = '#a7dcff'; g.fill();
+    circle(g, cx - 6, b.y + 40, 2.5); g.fillStyle = '#123'; g.fill(); circle(g, cx + 6, b.y + 40, 2.5); g.fill();
+    g.beginPath(); g.arc(cx, b.y + 30, 7, 0.2, Math.PI - 0.2, true); g.strokeStyle = '#123'; g.lineWidth = 1.6; g.stroke();
+  },
+};
+
 const SIZE = { sedan: 0.92, hatch: 0.85, coupe: 0.92, convertible: 0.9, suv: 0.98, jeep: 0.9, pickup: 1.0, van: 1.0, minivan: 0.98,
   wagon: 0.95, limo: 1.12, bubble: 0.72, taxi: 0.92, police: 0.92, ambulance: 1.0, fire: 1.1, ladder: 1.12, bus: 1.12, schoolbus: 1.1,
   minibus: 1.02, truck: 1.06, dump: 1.06, mixer: 1.06, tanker: 1.08, garbage: 1.05, tow: 1.02, crane: 1.12, excavator: 1.04, dozer: 1.0,
@@ -2625,9 +2784,9 @@ for (const [k, v] of Object.entries(SIZE)) if (T[k] && T[k].size == null) T[k].s
 
 // 차종 묶음 (배경 도로 등)
 export const GROUPS = {
-  city: ['superSUV', 'boxsuv', 'minijeep', 'bigsuv', 'kinderbus', 'coach', 'train', 'sedan', 'hatch', 'suv', 'wagon', 'minivan', 'van', 'taxi', 'bus', 'schoolbus', 'minibus', 'bubble', 'limo', 'pickup', 'jeep', 'beetle', 'tram', 'kei', 'smart', 'ev', 'crossover', 'blackcab', 'doubledecker'],
-  work: ['bigshovel', 'doublearm', 'demolition', 'minicrawler', 'minedump', 'cattle', 'unmarked', 'bigambulance', 'racecontrol', 'disasterjeep', 'mistblower', 'ladybug', 'scrumforce', 'recovery', 'wing', 'roadsafety', 'sprinkler', 'deicer', 'landscaping', 'keitruck', 'concretepump', 'trailerdump', 'lowboy', 'shinkansen', 'police', 'ambulance', 'fire', 'ladder', 'truck', 'dump', 'mixer', 'tanker', 'garbage', 'tow', 'crane', 'excavator', 'dozer', 'forklift', 'tractor', 'roller', 'post', 'container', 'logtruck', 'carrier', 'semi', 'reefer', 'moving', 'milk'],
-  fun: ['bluejet', 'airliner', 'doctorheli', 'silhouette', 'lemans', 'sixwheel', 'raceteam', 'mini4wd', 'motorhome', 'kitchentrailer', 'heli', 'jet', 'patrolship', 'locomotive', 'cake', 'donut', 'burger', 'fries', 'aquarium', 'animaltruck', 'fossil', 'snackwagon', 'bottle', 'coupe', 'convertible', 'f1', 'kart', 'icecream', 'camper', 'moto', 'jeep', 'bubble', 'limo', 'pickup', 'muscle', 'rally', 'monster', 'buggy', 'hyper', 'supercar2', 'hotrod', 'vintage', 'roadster'],
+  city: ['popup', 'classicmini', 'steeltruck', 'superSUV', 'boxsuv', 'minijeep', 'bigsuv', 'kinderbus', 'coach', 'train', 'sedan', 'hatch', 'suv', 'wagon', 'minivan', 'van', 'taxi', 'bus', 'schoolbus', 'minibus', 'bubble', 'limo', 'pickup', 'jeep', 'beetle', 'tram', 'kei', 'smart', 'ev', 'crossover', 'blackcab', 'doubledecker'],
+  work: ['safetycar', 'signcar', 'mountainrescue', 'roadservice', 'roadpatrol', 'bigshovel', 'doublearm', 'demolition', 'minicrawler', 'minedump', 'cattle', 'unmarked', 'bigambulance', 'racecontrol', 'disasterjeep', 'mistblower', 'ladybug', 'scrumforce', 'recovery', 'wing', 'roadsafety', 'sprinkler', 'deicer', 'landscaping', 'keitruck', 'concretepump', 'trailerdump', 'lowboy', 'shinkansen', 'police', 'ambulance', 'fire', 'ladder', 'truck', 'dump', 'mixer', 'tanker', 'garbage', 'tow', 'crane', 'excavator', 'dozer', 'forklift', 'tractor', 'roller', 'post', 'container', 'logtruck', 'carrier', 'semi', 'reefer', 'moving', 'milk'],
+  fun: ['fishtruck', 'dinotruck', 'poletrailer', 'icetrailer', 'bluejet', 'airliner', 'doctorheli', 'silhouette', 'lemans', 'sixwheel', 'raceteam', 'mini4wd', 'motorhome', 'kitchentrailer', 'heli', 'jet', 'patrolship', 'locomotive', 'cake', 'donut', 'burger', 'fries', 'aquarium', 'animaltruck', 'fossil', 'snackwagon', 'bottle', 'coupe', 'convertible', 'f1', 'kart', 'icecream', 'camper', 'moto', 'jeep', 'bubble', 'limo', 'pickup', 'muscle', 'rally', 'monster', 'buggy', 'hyper', 'supercar2', 'hotrod', 'vintage', 'roadster'],
 };
 
 // 장난감 통 꾸러미 (선물 상자 하나 = 꾸러미 하나)
@@ -2655,14 +2814,16 @@ export const BUNDLES = [
   { id: 'winter', name: '하얀 겨울 놀이', types: ['snowmobile', 'snowplow', 'zamboni', 'suv', 'jeep', 'campervan', 'sweeper'] },
   { id: 'electric', name: '반짝 전기차 마을', types: ['ev', 'smart', 'kei', 'tram', 'golfcart', 'bubble', 'scooter', 'crossover'] },
   { id: 'park', name: '공원 나들이', types: ['mower', 'golfcart', 'minitrain', 'icecream', 'cargobike', 'atv', 'tuktuk', 'surf'] },
-  { id: 'yummy', name: '냠냠 맛있는 트럭', types: ['cake', 'donut', 'burger', 'fries', 'snackwagon', 'icecream', 'foodtruck', 'pizza', 'bakery', 'bottle'] },
-  { id: 'zoo', name: '신기한 운반 트럭', types: ['aquarium', 'animaltruck', 'fossil', 'bottle', 'logtruck', 'carrier', 'container', 'milk'] },
+  { id: 'yummy', name: '냠냠 맛있는 트럭', types: ['icetrailer', 'fishtruck', 'cake', 'donut', 'burger', 'fries', 'snackwagon', 'icecream', 'foodtruck', 'pizza', 'bakery', 'bottle'] },
+  { id: 'zoo', name: '신기한 운반 트럭', types: ['aquarium', 'animaltruck', 'fossil', 'bottle', 'logtruck', 'carrier', 'container', 'milk', 'fishtruck', 'dinotruck', 'poletrailer', 'icetrailer'] },
   { id: 'special', name: '척척 특수 작업차', types: ['wing', 'roadsafety', 'sprinkler', 'deicer', 'landscaping', 'keitruck', 'concretepump', 'trailerdump', 'lowboy', 'shinkansen', 'sweeper', 'snowplow'] },
   { id: 'travel', name: '떠나자! 여행 탈것', types: ['superSUV', 'boxsuv', 'minijeep', 'bigsuv', 'coach', 'motorhome', 'kitchentrailer', 'campervan', 'camper'] },
   { id: 'sky', name: '하늘·바다·철길', types: ['heli', 'jet', 'patrolship', 'train', 'locomotive', 'tram', 'minitrain', 'coastguard', 'shinkansen', 'airliner', 'doctorheli'] },
   { id: 'air', name: '슝슝 하늘 비행단', types: ['bluejet', 'fighter', 'airliner', 'doctorheli', 'heli', 'jet'] },
   { id: 'army', name: '든든한 군용차', types: ['tank', 'combatvehicle', 'armored', 'armytruck', 'humvee', 'recovery', 'fighter'] },
   { id: 'gp', name: '그랑프리 레이싱', types: ['silhouette', 'lemans', 'sixwheel', 'raceteam', 'mini4wd', 'f1', 'kart', 'supercar2', 'rally'] },
+  { id: 'road', name: '안전한 도로 지킴이', types: ['safetycar', 'signcar', 'mountainrescue', 'roadservice', 'roadpatrol', 'roadsafety', 'tow', 'racecontrol'] },
+  { id: 'sports', name: '추억의 스포츠카', types: ['popup', 'classicmini', 'steeltruck', 'silhouette', 'vintage', 'roadster', 'beetle', 'hotrod', 'muscle'] },
   { id: 'mix', name: '깜짝 뒤죽박죽 상자', types: 'all' },
   { id: 'gold', name: '✨ 황금 보물 상자', types: 'all', rare: 0.5, special: true },
 ];
