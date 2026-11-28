@@ -6,8 +6,8 @@ import { Texture, CanvasSource } from 'pixi.js';
 export const VEH_LEN = 140;
 const M = 12;          // 그림자 여백
 const RESV = 3;
-/** 그림체: 1 = 지금, 2 = 입체감 강화 (견본) */
-let STYLE = 1;
+/** 그림체: 1 = 예전, 2 = 입체감 강화 (기본) */
+let STYLE = 2;
 
 // ── 색 도우미 ──────────────────────────────────────────────
 function hex2rgb(h) { const n = parseInt(h.slice(1), 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; }
