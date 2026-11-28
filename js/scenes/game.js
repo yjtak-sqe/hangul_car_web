@@ -2,7 +2,7 @@ import { Container, Sprite, Graphics, Rectangle } from 'pixi.js';
 import { Scene } from './scene.js';
 import { DW, DH, state } from '../config.js';
 import { THEMES, TEX, bakeToyBox, bakePanel, bakeGift } from '../art.js';
-import { randomVehicles, vehicleInfo } from '../vehicles.js';
+import { randomVehicles, vehicleInfo, BUNDLES } from '../vehicles.js';
 import { CHAR_GROUPS, LANGS } from '../data.js';
 import { buildLayout, GLYPH_S } from '../strokes.js';
 import { bakeParkingLot } from '../lot.js';
@@ -203,7 +203,7 @@ export class GameScene extends Scene {
 
   _fillBox(theme, delay = 0) {
     state.boxTheme = theme;
-    this.stock = randomVehicles(this._stockSize(), theme, theme === 'fun' ? 0.08 : 0.04);
+    this.stock = randomVehicles(this._stockSize(), theme, 0.05);
     this._updateBoxCount();
     this.boxSlots.forEach((bs, i) => this.wait(delay + i * 70).then(() => this._popInto(bs)));
   }
@@ -255,6 +255,7 @@ export class GameScene extends Scene {
   // ── 시작할 때 선물 상자 고르기 ──
   _boxPicker() {
     this.picking = true;
+    if (this.labelC) this.labelC.visible = false;      // 왼쪽 상자와 겹치지 않게 잠시 숨김
     const c = new Container();
     this.layers.pick.addChild(c);      // 메뉴 버튼(ui)은 위에 남겨 둠
     const dim = new Graphics().rect(-400, -400, DW + 800, DH + 800).fill({ color: 0x050a1e, alpha: 0.55 });
@@ -270,15 +271,21 @@ export class GameScene extends Scene {
     title.alpha = 0;
     this.tw(title, { alpha: 1 }, { duration: 300, delay: 150 });
 
-    const BOXES = [
-      { theme: 'city', name: '씽씽 도시 자동차', color: '#ff5c7a', ribbon: '#ffe066' },
-      { theme: 'work', name: '출동! 일하는 자동차', color: '#3e8bff', ribbon: '#ffffff' },
-      { theme: 'fun', name: '깜짝 특별 자동차', color: '#2ec27e', ribbon: '#ff9fd0' },
-    ];
+    // 꾸러미 중 5개를 무작위로 (황금 상자는 가끔만), 상자 포장도 무작위
+    const WRAPS = [['#ff5c7a', '#ffe066'], ['#3e8bff', '#ffffff'], ['#2ec27e', '#ff9fd0'], ['#9b5cff', '#ffe066'],
+      ['#ff9f2e', '#3e8bff'], ['#00b8d9', '#ff5c7a'], ['#ff6fb5', '#ffffff'], ['#6d4cff', '#7cf0c8']];
+    const pool = BUNDLES.filter(b => !b.special);
+    for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
+    const picks = pool.slice(0, 5);
+    if (Math.random() < 0.15) picks[Math.floor(Math.random() * 5)] = BUNDLES.find(b => b.id === 'gold');
+    const wraps = WRAPS.slice().sort(() => Math.random() - 0.5);
+    const BOXES = picks.map((bd, i) => ({ theme: bd.id, name: bd.name, gold: !!bd.special,
+      color: bd.special ? '#e6b422' : wraps[i][0], ribbon: bd.special ? '#fff6c8' : wraps[i][1] }));
     let chosen = false;
     const gifts = BOXES.map((bx, i) => {
       const g = new Container();
-      g.position.set(DW / 2 + (i - 1) * 280, 470);
+      g.position.set(DW / 2 + (i - 2) * 218, 480);
+      const base = 0.86;
       const glow = glowSprite(0xfff1b0, 2.4, 0.0);
       g.addChild(glow);
       const sp = new Sprite(bakeGift(bx.color, bx.ribbon));
@@ -287,13 +294,20 @@ export class GameScene extends Scene {
       const q = label('?', 64, 0xffffff, { stroke: 0x000000, strokeW: 0, shadow: true, shadowA: 0.35, shadowD: 3 });
       q.position.set(0, 22);
       g.addChild(q);
+      if (bx.gold) {
+        // 황금 상자는 늘 반짝반짝
+        glow.tint = 0xffd24d;
+        glow.alpha = 0.55;
+        this.tw(glow, { alpha: 0.25 }, { duration: 700, yoyo: true, repeat: -1, ease: Ease.inOutSine });
+        this.tick(t => { if (!g.destroyed && g.alpha > 0.5 && Math.random() < t.deltaMS / 250) this.particles.burst(g.x + (Math.random() - 0.5) * 140, g.y - 40 + (Math.random() - 0.5) * 120, { n: 3, speed: 60, size: 0.3, colors: [0xffe066, 0xffffff] }); });
+      }
       g.eventMode = 'static'; g.cursor = 'pointer';
       g.hitArea = new Rectangle(-100, -110, 200, 220);
       g.scale.set(0);
-      this.tw(g.scale, { x: 1, y: 1 }, { duration: 520, delay: 200 + i * 120, ease: Ease.outBackBig });
+      this.tw(g.scale, { x: base, y: base }, { duration: 520, delay: 200 + i * 100, ease: Ease.outBackBig });
       this.tw(sp, { rotation: 0.06 }, { duration: 520 + i * 60, yoyo: true, repeat: -1, ease: Ease.inOutSine, delay: i * 150 });
       g.on('pointerover', () => { if (!chosen) this.tw(glow, { alpha: 0.6 }, { duration: 200 }); });
-      g.on('pointerout', () => { if (!chosen) this.tw(glow, { alpha: 0 }, { duration: 200 }); });
+      g.on('pointerout', () => { if (!chosen && !bx.gold) this.tw(glow, { alpha: 0 }, { duration: 200 }); });
       g.on('pointerdown', e => { e.stopPropagation(); unlockAudio(); });
       g.on('pointertap', e => {
         e.stopPropagation();
@@ -345,6 +359,7 @@ export class GameScene extends Scene {
     await this.tw(c, { alpha: 0 }, { duration: 300 }).done;
     c.destroy({ children: true });
     this.picking = false;
+    if (this.labelC) { this.labelC.visible = true; this.labelC.alpha = 0; this.tw(this.labelC, { alpha: 1 }, { duration: 300 }); }
     this._fillBox(bx.theme, 0);
   }
 
