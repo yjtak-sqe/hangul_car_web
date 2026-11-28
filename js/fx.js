@@ -1,7 +1,7 @@
 // 파티클 · 자동차 뷰
 import { Container, Sprite } from 'pixi.js';
 import { TEX } from './art.js';
-import { vehicleTexture, vehicleType, vehicleWidth, vehicleInfo, VEH_LEN, SIREN_Y } from './vehicles.js';
+import { vehicleTexture, vehicleType, vehicleWidth, vehicleInfo, vehicleSize, VEH_LEN, SIREN_Y } from './vehicles.js';
 
 const rand = (a, b) => a + Math.random() * (b - a);
 
@@ -98,6 +98,7 @@ export class CarView extends Container {
     this.type = id;
     this.vtype = vehicleType(id);
     this.vw = vehicleWidth(id);
+    this.size = Math.max(0.78, Math.min(1.12, vehicleSize(id)));   // 차종별 크기 (경차 작게, 버스 크게)
     this.shadow = new Sprite(TEX.glow);
     this.shadow.anchor.set(0.5);
     this.shadow.tint = 0x000000;
@@ -120,7 +121,7 @@ export class CarView extends Container {
 
   setLength(len) {
     this.len = len;
-    this.scale.set(len / VEH_LEN);
+    this.scale.set(len * this.size / VEH_LEN);
     return this;
   }
 

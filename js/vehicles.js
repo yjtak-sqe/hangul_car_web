@@ -31,81 +31,145 @@ function trap(g, x0, x1, y0, x2, x3, y1) {   // 위 변 x0~x1(y0), 아래 변 x2
 }
 function circle(g, x, y, r) { g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); }
 
-// ── 공용 부품 ──────────────────────────────────────────────
-function paint(g, x, y, w, h, r, color, { shadow = false, metal = false } = {}) {
+// ── 공용 부품 (입체감 있는 렌더링) ─────────────────────────
+/** 네 모서리 반지름이 다른 둥근 사각형: rt=뒤(위쪽), rf=앞(아래쪽) */
+function rr2(g, x, y, w, h, rt, rf) {
+  rt = Math.max(0, Math.min(rt, w / 2, h / 2)); rf = Math.max(0, Math.min(rf, w / 2, h / 2));
+  g.beginPath();
+  g.moveTo(x + rt, y);
+  g.lineTo(x + w - rt, y); g.quadraticCurveTo(x + w, y, x + w, y + rt);
+  g.lineTo(x + w, y + h - rf); g.quadraticCurveTo(x + w, y + h, x + w - rf, y + h);
+  g.lineTo(x + rf, y + h); g.quadraticCurveTo(x, y + h, x, y + h - rf);
+  g.lineTo(x, y + rt); g.quadraticCurveTo(x, y, x + rt, y);
+  g.closePath();
+}
+
+/**
+ * 차체 칠하기: 바닥 그림자 → 옆면이 둥글게 말려 내려가는 음영 → 위에서 비치는 빛 → 길쭉한 반사광 → 테두리
+ * r: 모서리, rf/rt 로 앞뒤 따로 줄 수 있음
+ */
+function paint(g, x, y, w, h, r, color, { shadow = false, metal = false, rf = null, rt = null } = {}) {
+  const RT = rt ?? r, RF = rf ?? r;
+  const path = () => rr2(g, x, y, w, h, RT, RF);
   if (shadow) {
     g.save();
-    g.shadowColor = 'rgba(0,0,0,0.5)'; g.shadowBlur = 7; g.shadowOffsetX = 2; g.shadowOffsetY = 4;
-    rr(g, x, y, w, h, r); g.fillStyle = color; g.fill();
+    g.shadowColor = 'rgba(0,0,0,0.55)'; g.shadowBlur = 9; g.shadowOffsetX = 2.5; g.shadowOffsetY = 5;
+    path(); g.fillStyle = shade(color, -0.3); g.fill();
     g.restore();
   }
-  // 원통형 음영 (양옆 어둡게, 가운데 살짝 밝게)
+  // 옆면 음영 (가장자리일수록 어둡게 = 둥근 몸통)
   const gr = g.createLinearGradient(x, 0, x + w, 0);
-  gr.addColorStop(0, shade(color, -0.42));
-  gr.addColorStop(0.12, shade(color, -0.08));
-  gr.addColorStop(0.38, shade(color, metal ? 0.35 : 0.14));
-  gr.addColorStop(0.62, shade(color, metal ? 0.1 : 0.06));
-  gr.addColorStop(0.88, shade(color, -0.12));
-  gr.addColorStop(1, shade(color, -0.48));
-  rr(g, x, y, w, h, r); g.fillStyle = gr; g.fill();
-  // 위에서 비치는 광택
-  g.save(); rr(g, x, y, w, h, r); g.clip();
-  const sh = g.createLinearGradient(x, y, x + w * 0.7, y + h * 0.5);
-  sh.addColorStop(0, 'rgba(255,255,255,0.32)'); sh.addColorStop(0.45, 'rgba(255,255,255,0.06)'); sh.addColorStop(1, 'rgba(255,255,255,0)');
-  g.fillStyle = sh; g.fillRect(x, y, w, h);
+  gr.addColorStop(0, shade(color, -0.62));
+  gr.addColorStop(0.06, shade(color, -0.32));
+  gr.addColorStop(0.16, shade(color, -0.04));
+  gr.addColorStop(0.36, shade(color, metal ? 0.3 : 0.14));
+  gr.addColorStop(0.55, shade(color, metal ? 0.12 : 0.06));
+  gr.addColorStop(0.82, shade(color, -0.14));
+  gr.addColorStop(0.94, shade(color, -0.36));
+  gr.addColorStop(1, shade(color, -0.65));
+  path(); g.fillStyle = gr; g.fill();
+  g.save(); path(); g.clip();
+  // 앞뒤 끝도 살짝 어둡게
+  const vg = g.createLinearGradient(0, y, 0, y + h);
+  vg.addColorStop(0, 'rgba(0,0,0,0.28)'); vg.addColorStop(0.08, 'rgba(0,0,0,0)');
+  vg.addColorStop(0.92, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,0.3)');
+  g.fillStyle = vg; g.fillRect(x, y, w, h);
+  // 왼쪽 위에서 오는 빛
+  const lg = g.createLinearGradient(x, y, x + w, y + h);
+  lg.addColorStop(0, 'rgba(255,255,255,0.22)'); lg.addColorStop(0.5, 'rgba(255,255,255,0)'); lg.addColorStop(1, 'rgba(0,0,0,0.14)');
+  g.fillStyle = lg; g.fillRect(x, y, w, h);
+  // 길쭉한 반사광 두 줄
+  [[0.3, metal ? 0.5 : 0.32, 0.09], [0.62, metal ? 0.22 : 0.12, 0.05]].forEach(([px, a, ww]) => {
+    const cx = x + w * px;
+    const sg = g.createLinearGradient(cx - w * ww, 0, cx + w * ww, 0);
+    sg.addColorStop(0, 'rgba(255,255,255,0)'); sg.addColorStop(0.5, `rgba(255,255,255,${a})`); sg.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = sg; g.fillRect(cx - w * ww, y + h * 0.06, w * ww * 2, h * 0.88);
+  });
   g.restore();
-  rr(g, x + 0.6, y + 0.6, w - 1.2, h - 1.2, r); g.lineWidth = 1.2; g.strokeStyle = 'rgba(0,0,0,0.38)'; g.stroke();
+  // 테두리: 안쪽 밝은 선 + 바깥 어두운 선
+  rr2(g, x + 1.2, y + 1.2, w - 2.4, h - 2.4, Math.max(0, RT - 1), Math.max(0, RF - 1));
+  g.lineWidth = 0.8; g.strokeStyle = 'rgba(255,255,255,0.28)'; g.stroke();
+  path(); g.lineWidth = 1.1; g.strokeStyle = 'rgba(0,0,0,0.5)'; g.stroke();
 }
 
-function glass(g, path, x, y, w, h) {
+/** 진한 색 유리 + 하늘 반사 (실제 차를 위에서 본 느낌) */
+function glass(g, path, x, y, w, h, { light = false } = {}) {
   path();
-  const gr = g.createLinearGradient(x, y, x + w, y + h);
-  gr.addColorStop(0, '#d6efff'); gr.addColorStop(0.45, '#6fa6d6'); gr.addColorStop(1, '#2b5583');
+  const gr = g.createLinearGradient(x, y, x + w * 0.4, y + h);
+  if (light) { gr.addColorStop(0, '#b9d6ee'); gr.addColorStop(0.5, '#5d87ad'); gr.addColorStop(1, '#2f5376'); }
+  else { gr.addColorStop(0, '#5f7d99'); gr.addColorStop(0.35, '#22364b'); gr.addColorStop(1, '#0c1520'); }
   g.fillStyle = gr; g.fill();
   g.save(); path(); g.clip();
-  g.fillStyle = 'rgba(255,255,255,0.42)';
-  g.beginPath(); g.moveTo(x + w * 0.12, y + h); g.lineTo(x + w * 0.34, y + h); g.lineTo(x + w * 0.62, y); g.lineTo(x + w * 0.4, y); g.closePath(); g.fill();
-  g.fillStyle = 'rgba(255,255,255,0.18)';
-  g.beginPath(); g.moveTo(x + w * 0.42, y + h); g.lineTo(x + w * 0.5, y + h); g.lineTo(x + w * 0.78, y); g.lineTo(x + w * 0.7, y); g.closePath(); g.fill();
+  // 하늘 반사 띠
+  g.fillStyle = 'rgba(190,220,255,0.38)';
+  g.beginPath(); g.moveTo(x + w * 0.08, y + h); g.lineTo(x + w * 0.3, y + h); g.lineTo(x + w * 0.58, y); g.lineTo(x + w * 0.36, y); g.closePath(); g.fill();
+  g.fillStyle = 'rgba(190,220,255,0.16)';
+  g.beginPath(); g.moveTo(x + w * 0.38, y + h); g.lineTo(x + w * 0.46, y + h); g.lineTo(x + w * 0.74, y); g.lineTo(x + w * 0.66, y); g.closePath(); g.fill();
+  // 위쪽 가장자리 하이라이트
+  const tg = g.createLinearGradient(0, y, 0, y + Math.min(4, h * 0.3));
+  tg.addColorStop(0, 'rgba(255,255,255,0.35)'); tg.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = tg; g.fillRect(x, y, w, Math.min(4, h * 0.3));
   g.restore();
-  path(); g.lineWidth = 1; g.strokeStyle = 'rgba(0,0,0,0.45)'; g.stroke();
+  path(); g.lineWidth = 0.9; g.strokeStyle = 'rgba(0,0,0,0.6)'; g.stroke();
 }
 
-function tire(g, x, y, w, h) {
+function tire(g, x, y, w, h, { rim = false } = {}) {
   rr(g, x, y, w, h, Math.min(3.5, w / 2));
   const gr = g.createLinearGradient(x, 0, x + w, 0);
-  gr.addColorStop(0, '#0d0d0f'); gr.addColorStop(0.5, '#3a3a3f'); gr.addColorStop(1, '#0d0d0f');
+  gr.addColorStop(0, '#08080a'); gr.addColorStop(0.45, '#3a3a40'); gr.addColorStop(1, '#08080a');
   g.fillStyle = gr; g.fill();
-  g.strokeStyle = 'rgba(255,255,255,0.12)'; g.lineWidth = 1;
-  for (let ty = y + 3; ty < y + h - 2; ty += 3.2) { g.beginPath(); g.moveTo(x + 1, ty); g.lineTo(x + w - 1, ty); g.stroke(); }
+  g.strokeStyle = 'rgba(255,255,255,0.13)'; g.lineWidth = 1;
+  for (let ty = y + 2.5; ty < y + h - 2; ty += 3) { g.beginPath(); g.moveTo(x + 0.8, ty); g.lineTo(x + w - 0.8, ty + 1); g.stroke(); }
+  if (rim) {
+    rr(g, x + w * 0.25, y + h * 0.2, w * 0.5, h * 0.6, 2);
+    const rg = g.createLinearGradient(x, 0, x + w, 0);
+    rg.addColorStop(0, '#888'); rg.addColorStop(0.5, '#eee'); rg.addColorStop(1, '#777');
+    g.fillStyle = rg; g.fill();
+  }
 }
-function wheels(g, W, axles, { tw = 8, tl = 22, out = 2.5 } = {}) {
-  for (const y of axles) { tire(g, -out, y - tl / 2, tw, tl); tire(g, W - tw + out, y - tl / 2, tw, tl); }
+function wheels(g, W, axles, { tw = 8, tl = 22, out = 1.5, rim = false } = {}) {
+  for (const y of axles) { tire(g, -out, y - tl / 2, tw, tl, { rim }); tire(g, W - tw + out, y - tl / 2, tw, tl, { rim }); }
 }
 
 function headlights(g, W, y, { w = 11, h = 6, inset = 4, color = '#fff6c8' } = {}) {
-  [inset, W - inset - w].forEach(x => {
-    rr(g, x, y, w, h, 2.5); g.fillStyle = color; g.fill();
-    rr(g, x + 1.5, y + 1, w * 0.5, h * 0.5, 1.5); g.fillStyle = '#ffffff'; g.fill();
-    rr(g, x, y, w, h, 2.5); g.lineWidth = 0.8; g.strokeStyle = 'rgba(0,0,0,0.35)'; g.stroke();
+  [inset, W - inset - w].forEach((x, i) => {
+    rr(g, x, y, w, h, 2.5);
+    const lg = g.createLinearGradient(x, y, x + w, y + h);
+    lg.addColorStop(0, '#ffffff'); lg.addColorStop(0.5, color); lg.addColorStop(1, '#c9c2a0');
+    g.fillStyle = lg; g.fill();
+    // 렌즈 안쪽 크롬 원
+    const cx = x + w * (i ? 0.62 : 0.38);
+    circle(g, cx, y + h / 2, Math.min(w, h) * 0.32); g.fillStyle = 'rgba(255,255,255,0.95)'; g.fill();
+    circle(g, cx, y + h / 2, Math.min(w, h) * 0.32); g.lineWidth = 0.6; g.strokeStyle = 'rgba(120,120,120,0.7)'; g.stroke();
+    rr(g, x, y, w, h, 2.5); g.lineWidth = 0.9; g.strokeStyle = 'rgba(0,0,0,0.5)'; g.stroke();
   });
 }
 function taillights(g, W, y, { w = 10, h = 4.5, inset = 4 } = {}) {
   [inset, W - inset - w].forEach(x => {
-    rr(g, x, y, w, h, 2); g.fillStyle = '#e0262b'; g.fill();
-    rr(g, x + 1.5, y + 0.8, w * 0.45, h * 0.4, 1); g.fillStyle = '#ff9a9a'; g.fill();
+    rr(g, x, y, w, h, 2);
+    const tg = g.createLinearGradient(0, y, 0, y + h);
+    tg.addColorStop(0, '#ff6b6b'); tg.addColorStop(0.5, '#d81e25'); tg.addColorStop(1, '#7a0c10');
+    g.fillStyle = tg; g.fill();
+    rr(g, x + 1.2, y + 0.8, w * 0.45, h * 0.35, 1); g.fillStyle = 'rgba(255,210,210,0.8)'; g.fill();
+    rr(g, x, y, w, h, 2); g.lineWidth = 0.7; g.strokeStyle = 'rgba(0,0,0,0.5)'; g.stroke();
   });
 }
 function mirrors(g, W, y, color) {
-  [[-4.5, -1], [W + 0.5, 1]].forEach(([x]) => {
-    g.save(); g.translate(x + 2, y); g.beginPath(); g.ellipse(0, 0, 2.6, 4, 0, 0, Math.PI * 2);
-    g.fillStyle = shade(color, -0.2); g.fill(); g.lineWidth = 0.8; g.strokeStyle = 'rgba(0,0,0,0.4)'; g.stroke(); g.restore();
+  [-4.5, W + 0.5].forEach((x, i) => {
+    g.save(); g.translate(x + 2, y);
+    g.beginPath(); g.ellipse(0, 0, 2.8, 4.2, i ? 0.3 : -0.3, 0, Math.PI * 2);
+    const mg = g.createLinearGradient(-3, 0, 3, 0);
+    mg.addColorStop(0, shade(color, -0.4)); mg.addColorStop(0.5, shade(color, 0.15)); mg.addColorStop(1, shade(color, -0.45));
+    g.fillStyle = mg; g.fill(); g.lineWidth = 0.8; g.strokeStyle = 'rgba(0,0,0,0.5)'; g.stroke();
+    g.restore();
   });
 }
 function grille(g, W, y, color) {
-  rr(g, W * 0.3, y, W * 0.4, 4, 1.5); g.fillStyle = shade(color, -0.55); g.fill();
-  g.strokeStyle = 'rgba(255,255,255,0.25)'; g.lineWidth = 0.7;
+  rr(g, W * 0.3, y, W * 0.4, 4, 1.5); g.fillStyle = '#16181c'; g.fill();
+  g.strokeStyle = 'rgba(220,225,235,0.55)'; g.lineWidth = 0.7;
   for (let x = W * 0.33; x < W * 0.68; x += 2.4) { g.beginPath(); g.moveTo(x, y + 0.8); g.lineTo(x, y + 3.2); g.stroke(); }
+  rr(g, W * 0.3, y, W * 0.4, 4, 1.5); g.lineWidth = 0.8; g.strokeStyle = 'rgba(230,235,240,0.8)'; g.stroke();
+  void color;
 }
 function plate(g, W, y) {
   rr(g, W / 2 - 7, y, 14, 4, 1); g.fillStyle = '#f4f4f0'; g.fill(); g.lineWidth = 0.6; g.strokeStyle = '#555'; g.stroke();
@@ -114,11 +178,15 @@ function line(g, x0, y0, x1, y1, color = 'rgba(0,0,0,0.25)', w = 1) {
   g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.strokeStyle = color; g.lineWidth = w; g.stroke();
 }
 function lightbar(g, W, y, colors = ['#ff2a2a', '#2a6bff']) {
-  rr(g, W * 0.22, y, W * 0.56, 7, 3); g.fillStyle = '#222'; g.fill();
-  rr(g, W * 0.24, y + 1, W * 0.25, 5, 2); g.fillStyle = colors[0]; g.fill();
-  rr(g, W * 0.51, y + 1, W * 0.25, 5, 2); g.fillStyle = colors[1]; g.fill();
-  rr(g, W * 0.26, y + 1.5, W * 0.1, 1.6, 0.8); g.fillStyle = 'rgba(255,255,255,0.7)'; g.fill();
-  rr(g, W * 0.53, y + 1.5, W * 0.1, 1.6, 0.8); g.fill();
+  g.save(); g.shadowColor = 'rgba(0,0,0,0.45)'; g.shadowBlur = 3; g.shadowOffsetY = 1.5;
+  rr(g, W * 0.2, y, W * 0.6, 7, 3); g.fillStyle = '#1b1b1e'; g.fill(); g.restore();
+  [[0.22, colors[0]], [0.51, colors[1]]].forEach(([k, c]) => {
+    rr(g, W * k, y + 1, W * 0.27, 5, 2);
+    const lg = g.createLinearGradient(0, y + 1, 0, y + 6);
+    lg.addColorStop(0, shade(c, 0.5)); lg.addColorStop(1, shade(c, -0.3));
+    g.fillStyle = lg; g.fill();
+    rr(g, W * (k + 0.03), y + 1.5, W * 0.1, 1.6, 0.8); g.fillStyle = 'rgba(255,255,255,0.8)'; g.fill();
+  });
 }
 function text(g, str, x, y, size, color, rot = 0, weight = '900') {
   g.save(); g.translate(x, y); g.rotate(rot);
@@ -129,62 +197,102 @@ function text(g, str, x, y, size, color, rot = 0, weight = '900') {
 function cross(g, x, y, s, color = '#e0262b') {
   g.fillStyle = color; g.fillRect(x - s / 2, y - s / 6, s, s / 3); g.fillRect(x - s / 6, y - s / 2, s / 3, s);
 }
+function roofPanel(g, x, y, w, h, r, c) {
+  rr(g, x, y, w, h, r);
+  const rg = g.createLinearGradient(x, 0, x + w, 0);
+  rg.addColorStop(0, shade(c, -0.35)); rg.addColorStop(0.15, shade(c, 0.02)); rg.addColorStop(0.4, shade(c, 0.22));
+  rg.addColorStop(0.75, shade(c, 0)); rg.addColorStop(1, shade(c, -0.4));
+  g.fillStyle = rg; g.fill();
+  g.save(); rr(g, x, y, w, h, r); g.clip();
+  const sg = g.createLinearGradient(x, y, x + w, y + h);
+  sg.addColorStop(0, 'rgba(255,255,255,0.3)'); sg.addColorStop(0.45, 'rgba(255,255,255,0)');
+  g.fillStyle = sg; g.fillRect(x, y, w, h);
+  g.restore();
+  rr(g, x, y, w, h, r); g.lineWidth = 0.9; g.strokeStyle = 'rgba(0,0,0,0.4)'; g.stroke();
+}
 
 // ── 승용차 계열 공통 ────────────────────────────────────────
 /**
  * 섹션 길이는 140 기준 픽셀. 아래(앞)부터: 범퍼 → 보닛(hood) → 앞유리(ws) → 지붕(roof) → 뒷유리(rear) → 트렁크
+ * 유리 영역(greenhouse)을 진한 유리로 먼저 깔고, 그 위에 지붕을 올려서 옆 창문이 자연스럽게 보이게 한다.
  */
 function passenger(g, W, c, o = {}) {
   const H = VEH_LEN;
   const hood = o.hood ?? 38, ws = o.ws ?? 18, roof = o.roof ?? 36, rear = o.rear ?? 14;
   const r = o.r ?? W * 0.3;
-  wheels(g, W, [H * (o.ax2 ?? 0.24), H * (o.ax1 ?? 0.77)], { tw: o.tw ?? 8, tl: o.tl ?? 23 });
-  paint(g, 0, 2, W, H - 4, r, c, { shadow: true, metal: o.metal });
+  if ((o.tw ?? 8) > 0.5) wheels(g, W, [H * (o.ax2 ?? 0.24), H * (o.ax1 ?? 0.77)], { tw: o.tw ?? 8, tl: o.tl ?? 23, rim: o.rim });
+  paint(g, 0, 2, W, H - 4, r, c, { shadow: true, metal: o.metal, rf: o.rf ?? r, rt: o.rt ?? r * 0.8 });
   const yHood = H - 6 - hood, yWs = yHood - ws, yRoof = yWs - roof, yRear = yRoof - rear;
-  // 보닛 선
-  line(g, W * 0.3, yHood + 4, W * 0.26, H - 12, 'rgba(0,0,0,0.16)');
-  line(g, W * 0.7, yHood + 4, W * 0.74, H - 12, 'rgba(0,0,0,0.16)');
-  grille(g, W, H - 9, c);
-  headlights(g, W, H - 12);
+  // 보닛 주름
+  line(g, W * 0.28, yHood + 5, W * 0.24, H - 13, 'rgba(0,0,0,0.18)');
+  line(g, W * 0.72, yHood + 5, W * 0.76, H - 13, 'rgba(0,0,0,0.18)');
+  line(g, W * 0.29, yHood + 5, W * 0.25, H - 13, 'rgba(255,255,255,0.12)');
+  if (!o.noGrille) grille(g, W, H - 9, c);
+  headlights(g, W, H - 12, o.lamp);
   taillights(g, W, 4);
   plate(g, W, H - 5);
-  mirrors(g, W, yHood - 2, c);
+  mirrors(g, W, yHood - 3, c);
   if (o.open) {
-    // 오픈카: 앞유리 테두리 + 좌석
-    glass(g, () => trap(g, 6, W - 6, yHood - 6, 4, W - 4, yHood), 4, yHood - 6, W - 8, 6);
-    rr(g, 5, yRear, W - 10, yHood - 6 - yRear, 8); g.fillStyle = '#3b2a22'; g.fill();
+    // 오픈카: 앞유리 + 실내(좌석)
+    glass(g, () => trap(g, 6, W - 6, yHood - 6, 4, W - 4, yHood), 4, yHood - 6, W - 8, 6, { light: true });
+    rr(g, 5, yRear, W - 10, yHood - 6 - yRear, 8);
+    const ig = g.createLinearGradient(5, 0, W - 5, 0);
+    ig.addColorStop(0, '#1d1512'); ig.addColorStop(0.5, '#3b2a22'); ig.addColorStop(1, '#1d1512');
+    g.fillStyle = ig; g.fill();
     const seat = (sx, sy) => {
-      rr(g, sx, sy, W * 0.34, 16, 5); g.fillStyle = o.seat ?? '#c9a77c'; g.fill();
+      g.save(); g.shadowColor = 'rgba(0,0,0,0.5)'; g.shadowBlur = 3; g.shadowOffsetY = 1.5;
+      rr(g, sx, sy, W * 0.34, 17, 5); g.fillStyle = o.seat ?? '#c9a77c'; g.fill(); g.restore();
       rr(g, sx + 2, sy + 2, W * 0.34 - 4, 5, 2); g.fillStyle = 'rgba(255,255,255,0.25)'; g.fill();
+      line(g, sx + W * 0.17, sy + 3, sx + W * 0.17, sy + 15, 'rgba(0,0,0,0.25)');
     };
-    seat(W * 0.11, yHood - 30); seat(W * 0.55, yHood - 30);
+    seat(W * 0.11, yHood - 31); seat(W * 0.55, yHood - 31);
     if (o.rearSeat !== false) { seat(W * 0.11, yRear + 6); seat(W * 0.55, yRear + 6); }
-    circle(g, W * 0.28, yHood - 12, 5); g.fillStyle = '#222'; g.fill();          // 핸들
-    circle(g, W * 0.28, yHood - 12, 2); g.fillStyle = '#888'; g.fill();
+    circle(g, W * 0.28, yHood - 12, 5.5); g.lineWidth = 2; g.strokeStyle = '#111'; g.stroke();
+    circle(g, W * 0.28, yHood - 12, 1.8); g.fillStyle = '#888'; g.fill();
   } else {
-    // 앞유리
-    glass(g, () => trap(g, 8, W - 8, yWs, 4, W - 4, yHood), 4, yWs, W - 8, ws);
+    const gi = o.gi ?? Math.max(3.5, W * 0.08);      // 유리 영역 안쪽 여백
+    const ri = o.ri ?? Math.max(6, W * 0.15);        // 지붕 안쪽 여백 (클수록 옆 창문이 넓게 보임)
+    const greenhouse = () => {
+      g.beginPath();
+      g.moveTo(gi, yHood);
+      g.quadraticCurveTo(W / 2, yHood + 3, W - gi, yHood);
+      g.lineTo(W - gi - 2.5, yWs);
+      g.lineTo(W - gi - 2.5, yRoof);
+      g.lineTo(W - gi - (rear > 0 ? 5 : 2.5), yRear);
+      g.quadraticCurveTo(W / 2, yRear - 2, gi + (rear > 0 ? 5 : 2.5), yRear);
+      g.lineTo(gi + 2.5, yRoof);
+      g.lineTo(gi + 2.5, yWs);
+      g.closePath();
+    };
+    // 지붕이 차체 위로 솟은 그림자
+    g.save(); g.shadowColor = 'rgba(0,0,0,0.5)'; g.shadowBlur = 5; g.shadowOffsetX = 1.5; g.shadowOffsetY = 3;
+    greenhouse(); g.fillStyle = '#10161e'; g.fill(); g.restore();
+    glass(g, greenhouse, gi, yRear, W - gi * 2, yHood - yRear);
     // 지붕
-    rr(g, 5.5, yRoof - 1, W - 11, roof + 2, 5);
     const rc = o.roofColor ?? c;
-    const rg = g.createLinearGradient(5, 0, W - 5, 0);
-    rg.addColorStop(0, shade(rc, -0.25)); rg.addColorStop(0.4, shade(rc, 0.2)); rg.addColorStop(1, shade(rc, -0.3));
-    g.fillStyle = rg; g.fill(); g.lineWidth = 1; g.strokeStyle = 'rgba(0,0,0,0.3)'; g.stroke();
-    // 옆 창문
-    glass(g, () => { rr(g, 2.5, yRoof + 1, 3.5, roof - 2, 1.5); }, 2.5, yRoof, 3.5, roof);
-    glass(g, () => { rr(g, W - 6, yRoof + 1, 3.5, roof - 2, 1.5); }, W - 6, yRoof, 3.5, roof);
-    // 뒷유리
-    if (rear > 0) glass(g, () => trap(g, 5, W - 5, yRear, 8, W - 8, yRoof), 5, yRear, W - 10, rear);
-    if (o.sunroof) glass(g, () => rr(g, W * 0.3, yRoof + roof * 0.35, W * 0.4, roof * 0.35, 3), W * 0.3, yRoof + roof * 0.35, W * 0.4, roof * 0.35);
-    if (o.rails) { rr(g, 8, yRoof + 2, 2.5, roof - 4, 1); g.fillStyle = '#2a2a2a'; g.fill(); rr(g, W - 10.5, yRoof + 2, 2.5, roof - 4, 1); g.fill(); }
+    roofPanel(g, ri, yRoof - 1, W - ri * 2, roof + 2, Math.min(7, roof / 3), rc);
+    if (o.bpillar !== false && roof > 26) {      // B필러 (문 두 개짜리 느낌)
+      g.fillStyle = shade(rc, -0.35);
+      g.fillRect(gi + 1.5, yWs - roof * 0.45, ri - gi - 1, 3); g.fillRect(W - ri, yWs - roof * 0.45, ri - gi - 1, 3);
+    }
+    if (o.sunroof) glass(g, () => rr(g, W * 0.3, yRoof + roof * 0.3, W * 0.4, roof * 0.35, 3), W * 0.3, yRoof + roof * 0.3, W * 0.4, roof * 0.35);
+    if (o.panorama) glass(g, () => rr(g, ri + 3, yRoof + 4, W - ri * 2 - 6, roof - 8, 5), ri + 3, yRoof + 4, W - ri * 2 - 6, roof - 8);
+    if (o.rails) {
+      g.fillStyle = '#26282c';
+      rr(g, ri + 1.5, yRoof + 2, 2.6, roof - 4, 1); g.fill(); rr(g, W - ri - 4.1, yRoof + 2, 2.6, roof - 4, 1); g.fill();
+      g.fillStyle = 'rgba(255,255,255,0.25)'; g.fillRect(ri + 2, yRoof + 3, 0.8, roof - 6); g.fillRect(W - ri - 3.6, yRoof + 3, 0.8, roof - 6);
+    }
+    if (o.antenna !== false) { line(g, W - ri - 3, yRear + 3, W - ri - 6, yRear - 4, '#222', 1); }
     // 와이퍼
-    line(g, W * 0.25, yHood - 1.5, W * 0.48, yHood - 4, 'rgba(0,0,0,0.6)', 1);
-    line(g, W * 0.58, yHood - 1.5, W * 0.8, yHood - 4, 'rgba(0,0,0,0.6)', 1);
+    line(g, W * 0.24, yHood - 1.5, W * 0.47, yHood - 4.5, 'rgba(0,0,0,0.75)', 1);
+    line(g, W * 0.56, yHood - 1.5, W * 0.79, yHood - 4.5, 'rgba(0,0,0,0.75)', 1);
   }
-  // 트렁크 선 + 문 틈
-  if (yRear > 14) line(g, 8, yRear - 3, W - 8, yRear - 3, 'rgba(0,0,0,0.2)');
-  line(g, 1.5, yWs + 6, 1.5, yRoof + roof * 0.9, 'rgba(0,0,0,0.25)');
-  line(g, W - 1.5, yWs + 6, W - 1.5, yRoof + roof * 0.9, 'rgba(0,0,0,0.25)');
+  // 트렁크 선, 문 틈, 손잡이
+  if (yRear > 14) line(g, 8, yRear - 3, W - 8, yRear - 3, 'rgba(0,0,0,0.25)');
+  [[1.6], [W - 1.6]].forEach(([x]) => {
+    line(g, x, yWs + 4, x, yRoof + roof * 0.95, 'rgba(0,0,0,0.3)');
+    g.fillStyle = 'rgba(230,235,240,0.7)'; g.fillRect(x - 0.6, yWs - roof * 0.25, 1.2, 4);
+  });
   return { yHood, yWs, yRoof, yRear };
 }
 
@@ -198,18 +306,18 @@ function stripes(g, W, color, y0 = 4, y1 = 136) {
 // ── 트럭 계열 공통 (앞쪽 운전석 + 뒤 적재부) ─────────────────
 function cab(g, W, c, { len = 34, y = VEH_LEN - 4 - 34, ws = 11, roofColor = null } = {}) {
   const H = VEH_LEN;
-  paint(g, 0, y, W, len + 2, 7, c, { shadow: true });
-  glass(g, () => trap(g, 6, W - 6, y + len - ws - 6, 3, W - 3, y + len - 6), 3, y + len - ws - 6, W - 6, ws);
-  rr(g, 5, y + 3, W - 10, len - ws - 10, 4);
-  const rc = roofColor ?? c;
-  const rg = g.createLinearGradient(5, 0, W - 5, 0);
-  rg.addColorStop(0, shade(rc, -0.2)); rg.addColorStop(0.4, shade(rc, 0.2)); rg.addColorStop(1, shade(rc, -0.25));
-  g.fillStyle = rg; g.fill();
+  paint(g, 0, y, W, len + 2, 7, c, { shadow: true, rt: 4, rf: 9 });
+  const wsY = y + len - ws - 6;
+  // 운전석 지붕이 솟은 그림자 + 진한 유리
+  g.save(); g.shadowColor = 'rgba(0,0,0,0.45)'; g.shadowBlur = 4; g.shadowOffsetY = 2;
+  rr(g, 3, y + 2, W - 6, len - 6, 5); g.fillStyle = '#10161e'; g.fill(); g.restore();
+  glass(g, () => trap(g, 5, W - 5, wsY, 3, W - 3, y + len - 6), 3, wsY, W - 6, ws);
+  roofPanel(g, 5.5, y + 2, W - 11, len - ws - 9, 4, roofColor ?? c);
   headlights(g, W, H - 9, { w: 10, h: 5 });
   grille(g, W, H - 7, c);
   mirrors(g, W, y + len - 10, c);
-  line(g, W * 0.25, y + len - 7, W * 0.47, y + len - 9, 'rgba(0,0,0,0.6)');
-  line(g, W * 0.55, y + len - 7, W * 0.77, y + len - 9, 'rgba(0,0,0,0.6)');
+  line(g, W * 0.25, y + len - 7, W * 0.47, y + len - 9.5, 'rgba(0,0,0,0.75)');
+  line(g, W * 0.55, y + len - 7, W * 0.77, y + len - 9.5, 'rgba(0,0,0,0.75)');
   return y;
 }
 
@@ -929,6 +1037,610 @@ T.policesuv = {
   },
 };
 
+// ── 추가 차종 2 (100종 넘기기) ──────────────────────────────
+function trailerBed(g, W, y0, y1, color) {
+  paint(g, 2, y0, W - 4, y1 - y0, 3, color, { shadow: true });
+}
+function camo(g, W, x0 = 0, y0 = 0, w = W, h = VEH_LEN) {
+  g.save(); g.beginPath(); g.rect(x0, y0, w, h); g.clip();
+  const cols = ['rgba(60,70,30,0.55)', 'rgba(110,95,55,0.5)', 'rgba(30,40,20,0.5)'];
+  for (let i = 0; i < 18; i++) {
+    const x = x0 + ((i * 37) % w), y = y0 + ((i * 53) % h);
+    g.fillStyle = cols[i % 3]; g.beginPath(); g.ellipse(x, y, 7 + (i % 4) * 2, 5 + (i % 3) * 2, i, 0, Math.PI * 2); g.fill();
+  }
+  g.restore();
+}
+function seatTop(g, x, y, w, h, color = '#2b2b2b') {
+  g.save(); g.shadowColor = 'rgba(0,0,0,0.45)'; g.shadowBlur = 3; g.shadowOffsetY = 1.5;
+  rr(g, x, y, w, h, 4); g.fillStyle = color; g.fill(); g.restore();
+  rr(g, x + 2, y + 2, w - 4, h * 0.3, 2); g.fillStyle = 'rgba(255,255,255,0.18)'; g.fill();
+}
+function helmet(g, x, y, r, color = '#ffffff', visor = '#223') {
+  circle(g, x, y, r);
+  const hg = g.createRadialGradient(x - r * 0.35, y - r * 0.4, 1, x, y, r);
+  hg.addColorStop(0, '#ffffff'); hg.addColorStop(0.4, color); hg.addColorStop(1, shade(color, -0.4));
+  g.fillStyle = hg; g.fill();
+  rr(g, x - r * 0.75, y + r * 0.2, r * 1.5, r * 0.5, 2); g.fillStyle = visor; g.fill();
+}
+
+T.hyper = {
+  name: '하이퍼카', W: 66, size: 0.95, draw: (g, W, c, o) => {
+    passenger(g, W, c, { hood: 52, ws: 20, roof: 18, rear: 10, r: 14, rf: 24, rt: 10, tw: 10, tl: 28, metal: true, gi: 10, ri: 16, bpillar: false, antenna: false, lamp: { w: 13, h: 4, inset: 5 } });
+    // 옆 공기 흡입구
+    [3, W - 11].forEach(x => { rr(g, x, 40, 8, 22, 3); g.fillStyle = '#111'; g.fill(); for (let y = 43; y < 60; y += 3) line(g, x + 1, y, x + 7, y, 'rgba(255,255,255,0.2)'); });
+    // 큰 뒷날개
+    g.save(); g.shadowColor = 'rgba(0,0,0,0.5)'; g.shadowBlur = 4; g.shadowOffsetY = 3;
+    rr(g, -2, 6, W + 4, 9, 3); g.fillStyle = shade(c, -0.5); g.fill(); g.restore();
+    rr(g, 0, 7, W, 3, 1.5); g.fillStyle = 'rgba(255,255,255,0.3)'; g.fill();
+    if (o.stripe) stripes(g, W, o.stripe, 20, 60);
+  },
+};
+T.roadster = {
+  name: '로드스터', W: 58, size: 0.85, draw: (g, W, c, o) => {
+    passenger(g, W, c, { hood: 52, ws: 6, roof: 36, rear: 0, open: true, rearSeat: false, r: 22, seat: o.seat ?? '#8b2b2b' });
+    // 롤 후프
+    [W * 0.22, W * 0.66].forEach(x => { rr(g, x, 40, W * 0.12, 6, 3); g.fillStyle = '#c9ced6'; g.fill(); });
+  },
+};
+T.vintage = {
+  name: '클래식카', W: 64, size: 0.95, draw: (g, W, c) => {
+    const H = VEH_LEN;
+    // 분리된 흙받기
+    [[0.22], [0.78]].forEach(([k]) => {
+      const y = H * k;
+      paint(g, -2, y - 18, 14, 36, 7, c, { shadow: true }); paint(g, W - 12, y - 18, 14, 36, 7, c, { shadow: true });
+    });
+    rr(g, 2, 36, 6, 70, 2); g.fillStyle = '#222'; g.fill(); rr(g, W - 8, 36, 6, 70, 2); g.fill();   // 발판
+    scaledPassenger(g, 8, 0, 1, W - 16, c, { hood: 40, ws: 14, roof: 40, rear: 10, r: 10, tw: 0.01, gi: 3, ri: 6, lamp: { w: 9, h: 9, inset: 2 } });
+    // 스페어 타이어
+    circle(g, W / 2, 6, 9); g.fillStyle = '#111'; g.fill(); circle(g, W / 2, 6, 5); g.fillStyle = '#ccc'; g.fill();
+  },
+};
+T.kei = {
+  name: '경차', W: 60, size: 0.76, draw: (g, W, c) => {
+    passenger(g, W, c, { hood: 18, ws: 18, roof: 72, rear: 14, r: 10, rf: 12, rt: 6, ax2: 0.18, ax1: 0.82, tw: 9, tl: 20, ri: 7 });
+  },
+};
+T.smart = {
+  name: '초소형차', W: 62, size: 0.62, draw: (g, W, c, o) => {
+    passenger(g, W, c, { hood: 22, ws: 30, roof: 44, rear: 26, r: 26, tw: 10, tl: 22, ax2: 0.16, ax1: 0.84, roofColor: o.roof ?? '#2b2f36', ri: 9 });
+  },
+};
+T.ev = {
+  name: '전기차', W: 60, size: 0.95, draw: (g, W, c) => {
+    passenger(g, W, c, { hood: 34, ws: 22, roof: 40, rear: 18, r: 22, noGrille: true, panorama: true, metal: true, rim: true, lamp: { w: 16, h: 3, inset: 3, color: '#e6f4ff' } });
+    rr(g, W * 0.18, VEH_LEN - 9, W * 0.64, 2, 1); g.fillStyle = '#bfe4ff'; g.fill();       // 일자 라이트
+    text(g, '⚡', W / 2, 112, 10, 'rgba(255,255,255,0.8)');
+  },
+};
+T.crossover = {
+  name: '쿠페SUV', W: 62, size: 0.97, draw: (g, W, c) => {
+    passenger(g, W, c, { hood: 34, ws: 16, roof: 38, rear: 22, r: 16, tw: 10, tl: 26, rim: true });
+  },
+};
+T.crewcab = {
+  name: '더블캡픽업', W: 64, size: 1.0, draw: (g, W, c, o) => {
+    const p = passenger(g, W, c, { hood: 30, ws: 14, roof: 38, rear: 8, r: 8, tw: 10, tl: 26 });
+    rr(g, 5, 7, W - 10, p.yRear - 11, 3); g.fillStyle = '#1d1f23'; g.fill();
+    for (let y = 12; y < p.yRear - 6; y += 6) line(g, 7, y, W - 7, y, 'rgba(255,255,255,0.1)', 1.5);
+    if (o.cargo) { rr(g, 12, 12, W - 24, 16, 3); g.fillStyle = '#2e7d32'; g.fill(); line(g, 12, 20, W - 12, 20, 'rgba(0,0,0,0.3)'); }
+  },
+};
+T.hotrod = {
+  name: '핫로드', W: 62, size: 0.9, draw: (g, W, c, o) => {
+    const H = VEH_LEN;
+    tire(g, -3, 14, 15, 32); tire(g, W - 12, 14, 15, 32);       // 큰 뒷바퀴
+    tire(g, 2, 100, 9, 22); tire(g, W - 11, 100, 9, 22);
+    paint(g, 8, 8, W - 16, H - 12, 10, c, { shadow: true, metal: true });
+    // 크롬 엔진 블로어
+    rr(g, W / 2 - 11, 96, 22, 30, 4);
+    const cg = g.createLinearGradient(W / 2 - 11, 0, W / 2 + 11, 0); cg.addColorStop(0, '#777'); cg.addColorStop(0.5, '#fff'); cg.addColorStop(1, '#666');
+    g.fillStyle = cg; g.fill();
+    for (let y = 99; y < 124; y += 4) line(g, W / 2 - 10, y, W / 2 + 10, y, 'rgba(0,0,0,0.3)');
+    // 불꽃 무늬
+    g.fillStyle = '#ff8a1e';
+    [W * 0.2, W * 0.8].forEach(x => { g.beginPath(); g.moveTo(x, 92); g.quadraticCurveTo(x + 4, 76, x, 64); g.quadraticCurveTo(x - 4, 76, x, 92); g.fill(); });
+    glass(g, () => trap(g, 13, W - 13, 70, 12, W - 12, 84), 12, 70, W - 24, 14);
+    roofPanel(g, 14, 40, W - 28, 30, 5, o.roof ?? '#1d1d1f');
+    taillights(g, W, 10, { inset: 10, w: 8 });
+  },
+};
+T.surf = {
+  name: '서핑카', W: 58, size: 0.95, draw: (g, W, c) => {
+    const p = passenger(g, W, c, { hood: 32, ws: 18, roof: 52, rear: 12, rails: true, ax2: 0.2 });
+    // 서핑보드 두 장
+    [['#ff9fd0', -1], ['#7cd6ff', 1]].forEach(([bc, k]) => {
+      g.save(); g.translate(W / 2 + k * 8, p.yRoof + 26); g.rotate(k * 0.06);
+      g.shadowColor = 'rgba(0,0,0,0.4)'; g.shadowBlur = 3; g.shadowOffsetY = 2;
+      g.beginPath(); g.ellipse(0, 0, 6, 34, 0, 0, Math.PI * 2); g.fillStyle = bc; g.fill(); g.restore();
+      line(g, W / 2 + k * 8, p.yRoof - 6, W / 2 + k * 8, p.yRoof + 58, 'rgba(255,255,255,0.7)', 1);
+    });
+  },
+};
+T.interceptor = {
+  name: '경찰스포츠카', W: 62, size: 0.92, fixed: ['#2b2f36', '#f4f6f8'], draw: (g, W, c) => {
+    const p = passenger(g, W, c, { hood: 46, ws: 20, roof: 24, rear: 16, r: 18, tw: 10, tl: 26, metal: true, roofColor: c });
+    g.save(); rr(g, 0, 2, W, VEH_LEN - 4, 18); g.clip(); g.fillStyle = c === '#2b2f36' ? '#f4f6f8' : '#1e63d0'; g.fillRect(0, p.yHood + 14, W, 6); g.restore();
+    lightbar(g, W, p.yRoof + 8);
+    text(g, 'POLICE', W / 2, p.yHood + 30, 7, c === '#2b2f36' ? '#f4f6f8' : '#1f3b73');
+  },
+};
+T.blackcab = {
+  name: '블랙캡', W: 60, size: 0.92, fixed: ['#1d1d1f', '#8e24aa', '#1e63d0'], draw: (g, W, c) => {
+    const p = passenger(g, W, c, { hood: 28, ws: 14, roof: 58, rear: 12, r: 18, rf: 22, rt: 14, ri: 8 });
+    rr(g, W * 0.3, p.yRoof + 8, W * 0.4, 10, 3); g.fillStyle = '#ffc928'; g.fill();
+    text(g, 'TAXI', W / 2, p.yRoof + 13.5, 6.5, '#222');
+  },
+};
+T.pizza = {
+  name: '피자배달차', W: 58, size: 0.82, fixed: ['#e53935', '#2e7d32'], draw: (g, W, c) => {
+    const p = passenger(g, W, c, { hood: 26, ws: 18, roof: 50, rear: 14, r: 18, ax2: 0.2 });
+    // 지붕 위 피자 조각 간판
+    g.save(); g.translate(W / 2, p.yRoof + 26);
+    g.shadowColor = 'rgba(0,0,0,0.45)'; g.shadowBlur = 4; g.shadowOffsetY = 2;
+    g.beginPath(); g.moveTo(-16, -14); g.lineTo(16, -14); g.lineTo(0, 18); g.closePath(); g.fillStyle = '#ffcf5c'; g.fill(); g.restore();
+    g.save(); g.translate(W / 2, p.yRoof + 26);
+    rr(g, -17, -17, 34, 6, 3); g.fillStyle = '#c98a3a'; g.fill();
+    [[-6, -6], [5, -4], [0, 4]].forEach(([x, y]) => { circle(g, x, y, 3.2); g.fillStyle = '#d6332a'; g.fill(); });
+    g.restore();
+  },
+};
+T.swat = {
+  name: '특공대차', W: 64, size: 1.0, fixed: ['#2b2f36', '#3a4a6b'], draw: (g, W, c) => {
+    const H = VEH_LEN;
+    wheels(g, W, [H * 0.2, H * 0.8], { tw: 11, tl: 26, out: 2.5 });
+    paint(g, 0, 4, W, H - 8, 6, c, { shadow: true, rf: 10, rt: 4 });
+    glass(g, () => trap(g, 8, W - 8, H - 34, 6, W - 6, H - 22), 6, H - 34, W - 12, 12);
+    roofPanel(g, 6, 14, W - 12, H - 52, 4, shade(c, 0.1));
+    rr(g, W / 2 - 10, 46, 20, 20, 3); g.fillStyle = '#1b1b1e'; g.fill();        // 해치
+    circle(g, W / 2, 56, 6); g.fillStyle = '#444'; g.fill();
+    text(g, 'SWAT', W / 2, 90, 10, '#f4f6f8');
+    lightbar(g, W, H - 40);
+    headlights(g, W, H - 10, { w: 9, h: 5 });
+    rr(g, 2, H - 8, W - 4, 5, 2); g.fillStyle = '#111'; g.fill();               // 범퍼
+  },
+};
+T.policebike = {
+  name: '경찰오토바이', W: 40, size: 0.68, fixed: ['#f4f6f8'], draw: (g, W, c) => {
+    T.moto.draw(g, W, c);
+    rr(g, W / 2 - 14, 18, 28, 18, 4); g.fillStyle = '#1f3b73'; g.fill();          // 짐통
+    text(g, '경찰', W / 2, 27, 7, '#fff');
+    circle(g, W / 2 - 8, 40, 3); g.fillStyle = '#ff2a2a'; g.fill();
+    circle(g, W / 2 + 8, 40, 3); g.fillStyle = '#2a6bff'; g.fill();
+  },
+};
+T.airportfire = {
+  name: '공항소방차', W: 70, size: 1.18, fixed: ['#c6e03a', '#e53935'], draw: (g, W, c) => {
+    const H = VEH_LEN;
+    wheels(g, W, [H * 0.14, H * 0.4, H * 0.78], { tw: 11, tl: 24, out: 2.5 });
+    paint(g, 0, 4, W, H - 10, 10, c, { shadow: true, rf: 16, rt: 8 });
+    glass(g, () => trap(g, 8, W - 8, H - 30, 4, W - 4, H - 14), 4, H - 30, W - 8, 16);
+    roofPanel(g, 8, 10, W - 16, H - 44, 6, shade(c, 0.12));
+    // 물대포 (터렛)
+    circle(g, W / 2, H - 42, 9); g.fillStyle = '#888'; g.fill();
+    rr(g, W / 2 - 3, H - 42, 6, 30, 2); g.fillStyle = '#ddd'; g.fill();
+    for (let y = 20; y < H - 60; y += 14) line(g, 12, y, W - 12, y, 'rgba(0,0,0,0.15)', 2);
+    lightbar(g, W, 14, ['#ff2a2a', '#ff2a2a']);
+    headlights(g, W, H - 10, { w: 10, h: 5 });
+  },
+};
+T.rescue = {
+  name: '구조공작차', W: 64, size: 1.08, fixed: ['#e53935'], draw: (g, W, c) => {
+    const H = VEH_LEN;
+    wheels(g, W, [H * 0.14, H * 0.3, H * 0.8], { tw: 9, tl: 22 });
+    paint(g, 0, 4, W, H - 44, 4, c, { shadow: true });
+    // 장비함들
+    for (let y = 8; y < H - 46; y += 16) { rr(g, 3, y, 10, 13, 2); g.fillStyle = '#b81d22'; g.fill(); rr(g, W - 13, y, 10, 13, 2); g.fill(); }
+    // 크레인 붐
+    rr(g, W / 2 - 7, 10, 14, 74, 3); g.fillStyle = '#f4f6f8'; g.fill(); g.lineWidth = 1; g.strokeStyle = 'rgba(0,0,0,0.4)'; g.stroke();
+    circle(g, W / 2, 80, 8); g.fillStyle = '#555'; g.fill();
+    circle(g, W / 2, 12, 4); g.fillStyle = '#222'; g.fill();
+    cab(g, W, c, { len: 36, y: H - 40 });
+    lightbar(g, W, H - 40, ['#ff2a2a', '#ff2a2a']);
+  },
+};
+T.coastguard = {
+  name: '보트트레일러', W: 62, size: 1.1, draw: (g, W, c) => {
+    const H = VEH_LEN;
+    // 보트 (뒤)
+    tire(g, 2, 26, 7, 14); tire(g, W - 9, 26, 7, 14);
+    g.save(); g.shadowColor = 'rgba(0,0,0,0.5)'; g.shadowBlur = 6; g.shadowOffsetY = 3;
+    g.beginPath(); g.moveTo(10, 6); g.lineTo(W - 10, 6); g.lineTo(W - 8, 46); g.quadraticCurveTo(W / 2, 80, 8, 46); g.closePath();
+    g.fillStyle = '#f4f6f8'; g.fill(); g.restore();
+    g.beginPath(); g.moveTo(14, 10); g.lineTo(W - 14, 10); g.lineTo(W - 12, 44); g.quadraticCurveTo(W / 2, 72, 12, 44); g.closePath(); g.fillStyle = '#1e63d0'; g.fill();
+    rr(g, W / 2 - 9, 20, 18, 14, 3); g.fillStyle = '#e8e8e8'; g.fill();
+    line(g, W / 2, 62, W / 2, 76, '#555', 2.5);
+    // 끄는 차 (앞)
+    scaledPassenger(g, 4, 66, 0.52, (W - 8) / 0.52, c, { hood: 34, ws: 16, roof: 50, rear: 10, r: 12, tw: 9, tl: 26, rails: true });
+  },
+};
+T.armytruck = {
+  name: '군용트럭', W: 64, size: 1.08, fixed: ['#556b2f'], draw: (g, W, c) => {
+    const H = VEH_LEN;
+    wheels(g, W, [H * 0.14, H * 0.3, H * 0.8], { tw: 11, tl: 22, out: 2.5 });
+    paint(g, 1, 3, W - 2, H - 46, 10, '#6b7a45', { shadow: true });
+    for (let y = 10; y < H - 46; y += 14) line(g, 2, y, W - 2, y, 'rgba(0,0,0,0.25)', 2);      // 천막 갈비뼈
+    camo(g, W, 1, 3, W - 2, H - 46);
+    cab(g, W, c, { len: 38, y: H - 42 });
+    camo(g, W, 0, H - 42, W, 40);
+  },
+};
+T.humvee = {
+  name: '군용지프', W: 70, size: 0.98, fixed: ['#6b7a45', '#c9b27c'], draw: (g, W, c) => {
+    passenger(g, W, c, { hood: 40, ws: 12, roof: 44, rear: 6, r: 8, tw: 12, tl: 28, ri: 10, gi: 6 });
+    camo(g, W, 0, 0, W, VEH_LEN);
+    rr(g, W / 2 - 8, 40, 16, 16, 3); g.fillStyle = '#333'; g.fill();
+  },
+};
+T.armored = {
+  name: '장갑차', W: 68, size: 1.1, fixed: ['#556b2f'], draw: (g, W, c) => {
+    const H = VEH_LEN;
+    wheels(g, W, [H * 0.18, H * 0.48, H * 0.78], { tw: 12, tl: 26, out: 3 });
+    g.save(); g.shadowColor = 'rgba(0,0,0,0.55)'; g.shadowBlur = 9; g.shadowOffsetY = 5;
+    g.beginPath(); g.moveTo(8, 4); g.lineTo(W - 8, 4); g.lineTo(W, 20); g.lineTo(W, H - 24); g.lineTo(W - 14, H - 4); g.lineTo(14, H - 4); g.lineTo(0, H - 24); g.lineTo(0, 20); g.closePath();
+    g.fillStyle = c; g.fill(); g.restore();
+    g.save();
+    g.beginPath(); g.moveTo(8, 4); g.lineTo(W - 8, 4); g.lineTo(W, 20); g.lineTo(W, H - 24); g.lineTo(W - 14, H - 4); g.lineTo(14, H - 4); g.lineTo(0, H - 24); g.lineTo(0, 20); g.closePath(); g.clip();
+    camo(g, W, 0, 0, W, H);
+    g.restore();
+    circle(g, W / 2, 58, 18); g.fillStyle = shade(c, -0.2); g.fill(); g.lineWidth = 1.5; g.strokeStyle = 'rgba(0,0,0,0.5)'; g.stroke();
+    rr(g, W / 2 - 3, 58, 6, 60, 2); g.fillStyle = '#333'; g.fill();               // 포신
+    glass(g, () => rr(g, W * 0.3, H - 26, W * 0.4, 8, 2), W * 0.3, H - 26, W * 0.4, 8);
+  },
+};
+T.loader = {
+  name: '휠로더', W: 66, size: 1.05, fixed: ['#fdd835', '#fb8c00'], draw: (g, W, c) => {
+    const H = VEH_LEN;
+    tire(g, -3, 12, 16, 30); tire(g, W - 13, 12, 16, 30);
+    tire(g, -3, 68, 16, 30); tire(g, W - 13, 68, 16, 30);
+    paint(g, 10, 6, W - 20, 40, 8, c, { shadow: true });                          // 뒤 엔진부
+    rr(g, 16, 10, W - 32, 16, 4); g.fillStyle = '#333'; g.fill();
+    paint(g, 12, 48, W - 24, 52, 8, c, { shadow: true });                         // 앞 운전석부 (꺾임)
+    glass(g, () => rr(g, 18, 56, W - 36, 30, 5), 18, 56, W - 36, 30);
+    roofPanel(g, 20, 58, W - 40, 22, 4, shade(c, 0.1));
+    rr(g, 18, 100, 6, 18, 2); g.fillStyle = '#444'; g.fill(); rr(g, W - 24, 100, 6, 18, 2); g.fill();
+    // 큰 버킷
+    rr(g, 0, 114, W, 20, 4);
+    const bg = g.createLinearGradient(0, 114, 0, 134); bg.addColorStop(0, '#9aa0a8'); bg.addColorStop(1, '#4a4d54');
+    g.fillStyle = bg; g.fill(); g.lineWidth = 1; g.strokeStyle = 'rgba(0,0,0,0.5)'; g.stroke();
+    g.fillStyle = '#ddd'; for (let x = 4; x < W - 4; x += 8) g.fillRect(x, 132, 4, 4);
+  },
+};
+T.backhoe = {
+  name: '굴삭로더', W: 64, size: 1.05, fixed: ['#fdd835'], draw: (g, W, c) => {
+    const H = VEH_LEN;
+    tire(g, -3, 22, 15, 30); tire(g, W - 12, 22, 15, 30);
+    tire(g, 2, 86, 10, 20); tire(g, W - 12, 86, 10, 20);
+    paint(g, 8, 20, W - 16, 86, 8, c, { shadow: true });
+    glass(g, () => rr(g, 14, 30, W - 28, 32, 5), 14, 30, W - 28, 32);
+    roofPanel(g, 16, 32, W - 32, 26, 4, shade(c, 0.1));
+    // 앞 버킷
+    rr(g, 2, 112, W - 4, 18, 4); g.fillStyle = '#7a7f87'; g.fill();
+    // 뒤 굴삭 팔
+    rr(g, W / 2 - 5, 0, 10, 28, 3); g.fillStyle = shade(c, -0.1); g.fill();
+    rr(g, W / 2 - 9, -2, 18, 10, 3); g.fillStyle = '#555'; g.fill();
+  },
+};
+T.bigcrane = {
+  name: '대형크레인', W: 66, size: 1.2, fixed: ['#e53935', '#fdd835'], draw: (g, W, c) => {
+    const H = VEH_LEN;
+    wheels(g, W, [H * 0.1, H * 0.24, H * 0.38, H * 0.62, H * 0.84], { tw: 9, tl: 16 });
+    paint(g, 0, 2, W, H - 4, 5, '#5b6068', { shadow: true });
+    cab(g, W, c, { len: 26, y: H - 30 });
+    circle(g, W / 2, 40, 20); g.fillStyle = '#3a3d42'; g.fill();
+    paint(g, 6, 22, W - 12, 34, 6, c);
+    // 긴 텔레스코픽 붐
+    [[16, 0], [12, 0.15], [9, 0.3]].forEach(([w, k]) => {
+      rr(g, W / 2 - w / 2, 30, w, 104, 3);
+      const bg = g.createLinearGradient(W / 2 - w / 2, 0, W / 2 + w / 2, 0);
+      bg.addColorStop(0, shade(c, -0.3 + k)); bg.addColorStop(0.5, shade(c, 0.2 + k)); bg.addColorStop(1, shade(c, -0.35 + k));
+      g.fillStyle = bg; g.fill();
+    });
+    rr(g, 0, 50, 6, 20, 2); g.fillStyle = '#333'; g.fill(); rr(g, W - 6, 50, 6, 20, 2); g.fill();   // 아웃트리거
+  },
+};
+T.paver = {
+  name: '아스팔트피니셔', W: 68, size: 1.0, fixed: ['#fdd835'], draw: (g, W, c) => {
+    const H = VEH_LEN;
+    tracks(g, W, H * 0.72);
+    rr(g, 4, 96, W - 8, 40, 4); g.fillStyle = '#5a5d63'; g.fill();               // 호퍼
+    for (let i = 0; i < 22; i++) { circle(g, 10 + (i * 31) % (W - 20), 100 + (i * 17) % 32, 2.5); g.fillStyle = '#2a2a2a'; g.fill(); }
+    paint(g, 10, 30, W - 20, 64, 6, c, { shadow: true });
+    seatTop(g, 20, 44, 14, 14); seatTop(g, W - 34, 44, 14, 14);
+    rr(g, -4, 2, W + 8, 18, 3); g.fillStyle = '#3a3d42'; g.fill();               // 스크리드
+  },
+};
+T.skidsteer = {
+  name: '스키드로더', W: 60, size: 0.72, fixed: ['#fdd835', '#fb8c00', '#e53935'], draw: (g, W, c) => {
+    const H = VEH_LEN;
+    tire(g, -3, 30, 16, 30); tire(g, W - 13, 30, 16, 30);
+    tire(g, -3, 70, 16, 30); tire(g, W - 13, 70, 16, 30);
+    paint(g, 9, 22, W - 18, 84, 10, c, { shadow: true });
+    glass(g, () => rr(g, 15, 54, W - 30, 34, 5), 15, 54, W - 30, 34);
+    roofPanel(g, 16, 56, W - 32, 26, 4, '#2b2b2b');
+    rr(g, 6, 104, 6, 16, 2); g.fillStyle = '#444'; g.fill(); rr(g, W - 12, 104, 6, 16, 2); g.fill();
+    rr(g, 0, 116, W, 18, 4); g.fillStyle = '#7a7f87'; g.fill();
+  },
+};
+T.bucket = {
+  name: '고소작업차', W: 62, size: 1.05, fixed: ['#f4f6f8', '#fb8c00'], draw: (g, W, c) => {
+    const H = VEH_LEN;
+    wheels(g, W, [H * 0.16, H * 0.3, H * 0.8], { tw: 9, tl: 20 });
+    paint(g, 1, 3, W - 2, H - 44, 4, '#8a8f98', { shadow: true });
+    circle(g, W / 2, 24, 12); g.fillStyle = '#555'; g.fill();
+    rr(g, W / 2 - 5, 22, 10, 90, 3); g.fillStyle = '#f4f6f8'; g.fill(); g.lineWidth = 1; g.strokeStyle = 'rgba(0,0,0,0.4)'; g.stroke();
+    rr(g, W / 2 - 12, 104, 24, 18, 3); g.fillStyle = '#fdd835'; g.fill();       // 작업 바스켓
+    helmet(g, W / 2, 113, 5, '#fdd835');
+    cab(g, W, c, { len: 36, y: H - 40 });
+    lightbar(g, W, H - 40, ['#ffb300', '#ffb300']);
+  },
+};
+T.drill = {
+  name: '천공기', W: 64, size: 1.05, fixed: ['#fb8c00'], draw: (g, W, c) => {
+    const H = VEH_LEN;
+    tracks(g, W, H * 0.8);
+    paint(g, 10, 10, W - 20, 70, 8, c, { shadow: true });
+    glass(g, () => rr(g, W * 0.5, 50, W * 0.3, 24, 4), W * 0.5, 50, W * 0.3, 24);
+    // 긴 드릴 마스트
+    rr(g, W * 0.18, 60, 12, 76, 2); g.fillStyle = '#9aa0a8'; g.fill();
+    g.strokeStyle = '#555'; g.lineWidth = 1;
+    for (let y = 64; y < 134; y += 6) { g.beginPath(); g.moveTo(W * 0.18, y); g.lineTo(W * 0.18 + 12, y + 4); g.stroke(); }
+  },
+};
+T.reefer = {
+  name: '냉동탑차', W: 62, size: 1.05, draw: (g, W, c) => {
+    const H = VEH_LEN;
+    wheels(g, W, [H * 0.14, H * 0.3, H * 0.8], { tw: 9, tl: 22 });
+    paint(g, 1, 3, W - 2, H - 46, 4, '#eef4f8', { shadow: true });
+    rr(g, 8, H - 56, W - 16, 10, 3); g.fillStyle = '#5a5d63'; g.fill();           // 냉동기
+    for (let x = 12; x < W - 12; x += 4) line(g, x, H - 55, x, H - 47, 'rgba(255,255,255,0.3)');
+    text(g, '❄', W / 2, 40, 22, '#4fc3f7');
+    cab(g, W, c, { len: 38, y: H - 42 });
+  },
+};
+T.semi = {
+  name: '트레일러', W: 60, size: 1.22, draw: (g, W, c, o) => {
+    const H = VEH_LEN;
+    wheels(g, W, [H * 0.06, H * 0.14, H * 0.22, H * 0.72, H * 0.86], { tw: 8, tl: 12 });
+    paint(g, 1, 0, W - 2, H - 40, 2, o.box ?? '#f4f6f8', { shadow: true });
+    for (let y = 8; y < H - 40; y += 10) line(g, 3, y, W - 3, y, 'rgba(0,0,0,0.1)');
+    rr(g, W / 2 - 3, H - 42, 6, 6, 2); g.fillStyle = '#222'; g.fill();           // 연결부
+    cab(g, W, c, { len: 32, y: H - 34 });
+    rr(g, 2, H - 40, 6, 10, 2); g.fillStyle = '#ccc'; g.fill(); rr(g, W - 8, H - 40, 6, 10, 2); g.fill();  // 배기통
+  },
+};
+T.moving = {
+  name: '이삿짐차', W: 62, size: 1.05, draw: (g, W, c) => {
+    const H = VEH_LEN;
+    wheels(g, W, [H * 0.14, H * 0.3, H * 0.8], { tw: 9, tl: 22 });
+    paint(g, 1, 3, W - 2, H - 46, 4, '#f4f6f8', { shadow: true });
+    // 사다리차 붙음
+    rr(g, W - 18, 6, 12, H - 52, 2); g.fillStyle = '#fdd835'; g.fill();
+    g.fillStyle = '#c98a00'; for (let y = 10; y < H - 48; y += 6) g.fillRect(W - 16, y, 8, 1.5);
+    // 상자들
+    [[6, 10, 20, 16, '#c8945a'], [6, 30, 22, 20, '#b07b44'], [8, 54, 18, 14, '#d9a35b']].forEach(([x, y, w, h, bc]) => {
+      rr(g, x, y, w, h, 2); g.fillStyle = bc; g.fill(); line(g, x, y + h / 2, x + w, y + h / 2, 'rgba(0,0,0,0.3)');
+    });
+    cab(g, W, c, { len: 38, y: H - 42 });
+  },
+};
+T.bakery = {
+  name: '빵배달밴', W: 60, size: 0.95, draw: (g, W, c) => {
+    vanBody(g, W, c, { roofColor: '#fff3d6' });
+    // 지붕 위 빵
+    g.save(); g.translate(W / 2, 60);
+    g.shadowColor = 'rgba(0,0,0,0.4)'; g.shadowBlur = 4; g.shadowOffsetY = 2;
+    g.beginPath(); g.ellipse(0, 0, 14, 26, 0, 0, Math.PI * 2);
+    const bg = g.createRadialGradient(-4, -8, 2, 0, 0, 26); bg.addColorStop(0, '#f2c27a'); bg.addColorStop(1, '#a8652a');
+    g.fillStyle = bg; g.fill(); g.restore();
+    g.strokeStyle = 'rgba(255,240,210,0.7)'; g.lineWidth = 2;
+    [-12, -2, 8].forEach(y => { g.beginPath(); g.moveTo(W / 2 - 8, 60 + y); g.lineTo(W / 2 + 8, 60 + y + 5); g.stroke(); });
+  },
+};
+T.cargobike = {
+  name: '짐자전거', W: 48, size: 0.7, draw: (g, W, c) => {
+    const H = VEH_LEN;
+    tire(g, W / 2 - 3, 6, 6, 26);
+    tire(g, 0, 96, 6, 24); tire(g, W - 6, 96, 6, 24);
+    paint(g, 4, 84, W - 8, 46, 4, c, { shadow: true });                             // 앞 짐칸
+    rr(g, 8, 88, W - 16, 38, 3); g.fillStyle = shade(c, -0.3); g.fill();
+    [[10, 92, 12, '#c8945a'], [24, 100, 14, '#e2b47c']].forEach(([x, y, s, bc]) => { rr(g, x, y, s, s, 2); g.fillStyle = bc; g.fill(); });
+    rr(g, W / 2 - 2, 30, 4, 56, 2); g.fillStyle = '#444'; g.fill();
+    rr(g, 2, 76, W - 4, 4, 2); g.fillStyle = '#333'; g.fill();                      // 핸들
+    helmet(g, W / 2, 58, 9, '#4fc3f7');
+  },
+};
+T.milk = {
+  name: '우유탱크차', W: 60, size: 1.05, fixed: ['#1e63d0'], draw: (g, W, c) => {
+    const H = VEH_LEN;
+    wheels(g, W, [H * 0.12, H * 0.28, H * 0.8], { tw: 9, tl: 21 });
+    paint(g, 2, 3, W - 4, H - 46, (W - 4) / 2, '#ffffff', { shadow: true, metal: true });
+    g.save(); rr(g, 2, 3, W - 4, H - 46, (W - 4) / 2); g.clip();
+    g.fillStyle = '#1d1d1f';
+    [[14, 20, 9], [40, 34, 7], [20, 60, 10], [44, 76, 8], [12, 86, 6]].forEach(([x, y, r]) => { g.beginPath(); g.ellipse(x, y, r, r * 0.7, 0.5, 0, Math.PI * 2); g.fill(); });
+    g.restore();
+    text(g, 'MILK', W / 2, 48, 9, '#1e63d0', -Math.PI / 2);
+    cab(g, W, c, { len: 38, y: H - 42 });
+  },
+};
+T.gastruck = {
+  name: '가스배달트럭', W: 60, size: 0.95, draw: (g, W, c) => {
+    const H = VEH_LEN;
+    wheels(g, W, [H * 0.2, H * 0.8], { tw: 9, tl: 22 });
+    trailerBed(g, W, 4, H - 46, '#8a8f98');
+    for (let r = 0; r < 4; r++) for (let k = 0; k < 3; k++) {
+      const x = 12 + k * (W - 24) / 2, y = 14 + r * 22;
+      circle(g, x, y, 8);
+      const cg = g.createRadialGradient(x - 3, y - 3, 1, x, y, 8); cg.addColorStop(0, '#ffffff'); cg.addColorStop(1, '#9aa0a8');
+      g.fillStyle = cg; g.fill(); circle(g, x, y, 3); g.fillStyle = '#e53935'; g.fill();
+    }
+    cab(g, W, c, { len: 40, y: H - 44 });
+  },
+};
+T.doubledecker = {
+  name: '2층버스', W: 58, size: 1.12, fixed: ['#e53935', '#1e63d0'], draw: (g, W, c) => {
+    bus(g, W, c, { roof: shade(c, 0.1) });
+    // 2층 창문 지붕 위
+    for (let y = 18; y < VEH_LEN - 34; y += 16) glass(g, () => rr(g, 9, y, W - 18, 11, 3), 9, y, W - 18, 11);
+    rr(g, W * 0.6, 20, W * 0.25, 18, 3); g.fillStyle = '#2b2b2b'; g.fill();          // 계단 해치
+  },
+};
+T.bendybus = {
+  name: '굴절버스', W: 54, size: 1.22, fixed: ['#2e7d32', '#fb8c00'], draw: (g, W, c) => {
+    const H = VEH_LEN;
+    wheels(g, W, [H * 0.1, H * 0.48, H * 0.84], { tw: 7, tl: 14, out: 1.2 });
+    paint(g, 0, 2, W, 64, 8, c, { shadow: true, rf: 3 });
+    paint(g, 0, 74, W, 64, 8, c, { shadow: true, rt: 3 });
+    // 주름 연결부
+    rr(g, 3, 64, W - 6, 12, 2); g.fillStyle = '#2b2b2b'; g.fill();
+    for (let y = 66; y < 76; y += 2.5) line(g, 4, y, W - 4, y, 'rgba(255,255,255,0.2)');
+    roofPanel(g, 5, 8, W - 10, 52, 4, '#eef0f3'); roofPanel(g, 5, 80, W - 10, 40, 4, '#eef0f3');
+    glass(g, () => trap(g, 5, W - 5, H - 18, 3, W - 3, H - 7), 3, H - 18, W - 6, 11);
+    for (let y = 8; y < H - 20; y += 13) if (y < 60 || y > 78) { glass(g, () => rr(g, 0.8, y, 3, 10, 1), 0.8, y, 3, 10); glass(g, () => rr(g, W - 3.8, y, 3, 10, 1), W - 3.8, y, 3, 10); }
+    headlights(g, W, H - 6, { w: 8, h: 3 });
+  },
+};
+T.stairtruck = {
+  name: '공항계단차', W: 60, size: 1.0, fixed: ['#f4f6f8', '#fdd835'], draw: (g, W, c) => {
+    const H = VEH_LEN;
+    wheels(g, W, [H * 0.2, H * 0.8], { tw: 9, tl: 20 });
+    paint(g, 2, 4, W - 4, H - 8, 6, '#8a8f98', { shadow: true });
+    // 계단
+    rr(g, 10, 6, W - 20, 92, 2); g.fillStyle = '#d5d8dd'; g.fill();
+    g.fillStyle = '#9aa0a8'; for (let y = 10; y < 96; y += 6) g.fillRect(10, y, W - 20, 2);
+    rr(g, 6, 6, 4, 92, 2); g.fillStyle = c; g.fill(); rr(g, W - 10, 6, 4, 92, 2); g.fill();      // 난간
+    cab(g, W, c, { len: 32, y: H - 36 });
+  },
+};
+T.tug = {
+  name: '수하물견인차', W: 56, size: 0.95, fixed: ['#fdd835', '#2e7d32'], draw: (g, W, c) => {
+    const H = VEH_LEN;
+    // 짐 수레 2대
+    [4, 38].forEach(y => {
+      tire(g, 4, y + 4, 6, 10); tire(g, W - 10, y + 4, 6, 10);
+      rr(g, 8, y, W - 16, 30, 3); g.fillStyle = '#9aa0a8'; g.fill();
+      [['#e53935', 10, 3], ['#1e63d0', 28, 5], ['#8e24aa', 14, 16]].forEach(([bc, x, yy]) => { rr(g, x, y + yy, 14, 10, 2); g.fillStyle = bc; g.fill(); });
+      line(g, W / 2, y + 30, W / 2, y + 36, '#333', 2);
+    });
+    // 견인차
+    tire(g, 2, 84, 9, 16); tire(g, W - 11, 84, 9, 16); tire(g, 2, 116, 9, 16); tire(g, W - 11, 116, 9, 16);
+    paint(g, 6, 76, W - 12, 60, 8, c, { shadow: true });
+    seatTop(g, W / 2 - 9, 88, 18, 14);
+    headlights(g, W, H - 8, { w: 8, h: 4, inset: 8 });
+  },
+};
+T.zamboni = {
+  name: '정빙차', W: 62, size: 0.95, fixed: ['#f4f6f8'], draw: (g, W, c) => {
+    const H = VEH_LEN;
+    wheels(g, W, [H * 0.24, H * 0.72], { tw: 9, tl: 20 });
+    paint(g, 2, 4, W - 4, H - 8, 10, c, { shadow: true });
+    rr(g, 8, 10, W - 16, 56, 6); g.fillStyle = '#4fc3f7'; g.fill();               // 물탱크
+    for (let i = 0; i < 6; i++) { circle(g, 14 + i * 7, 20 + (i % 2) * 20, 3); g.fillStyle = 'rgba(255,255,255,0.6)'; g.fill(); }
+    seatTop(g, W / 2 - 10, 76, 20, 16, '#1e63d0');
+    rr(g, 0, H - 16, W, 10, 3); g.fillStyle = '#5a5d63'; g.fill();              // 정빙 판
+    text(g, '❄', W / 2, 40, 18, '#ffffff');
+  },
+};
+T.mower = {
+  name: '잔디깎이차', W: 58, size: 0.72, fixed: ['#2e7d32', '#e53935', '#fdd835'], draw: (g, W, c) => {
+    const H = VEH_LEN;
+    tire(g, -2, 14, 14, 28); tire(g, W - 12, 14, 14, 28);
+    tire(g, 4, 100, 9, 18); tire(g, W - 13, 100, 9, 18);
+    rr(g, -2, 56, W + 4, 32, 6); g.fillStyle = '#5a5d63'; g.fill();               // 깎는 날 덮개
+    paint(g, 8, 10, W - 16, 120, 12, c, { shadow: true });
+    seatTop(g, W / 2 - 12, 22, 24, 22, '#1d1d1f');
+    circle(g, W / 2, 62, 7); g.lineWidth = 2.5; g.strokeStyle = '#111'; g.stroke();
+    for (let y = 84; y < 124; y += 5) line(g, 14, y, W - 14, y, 'rgba(0,0,0,0.25)');
+  },
+};
+T.atv = {
+  name: '사륜바이크', W: 60, size: 0.7, draw: (g, W, c) => {
+    const H = VEH_LEN;
+    tire(g, -2, 18, 15, 30); tire(g, W - 13, 18, 15, 30);
+    tire(g, -2, 92, 15, 28); tire(g, W - 13, 92, 15, 28);
+    paint(g, 6, 8, W - 12, 34, 10, c, { shadow: true });
+    paint(g, 6, 90, W - 12, 40, 12, c, { shadow: true });
+    rr(g, W / 2 - 10, 34, 20, 60, 8); g.fillStyle = '#2b2b2b'; g.fill();
+    rr(g, 4, 86, W - 8, 4, 2); g.fillStyle = '#333'; g.fill();                     // 핸들
+    helmet(g, W / 2, 66, 10, c);
+    headlights(g, W, H - 14, { w: 9, h: 5, inset: 12 });
+  },
+};
+T.snowmobile = {
+  name: '스노모빌', W: 56, size: 0.75, draw: (g, W, c) => {
+    const H = VEH_LEN;
+    rr(g, W / 2 - 14, 4, 28, 70, 6); g.fillStyle = '#1d1d1f'; g.fill();           // 궤도
+    g.strokeStyle = 'rgba(255,255,255,0.18)'; for (let y = 8; y < 72; y += 5) line(g, W / 2 - 13, y, W / 2 + 13, y, 'rgba(255,255,255,0.18)', 1.2);
+    // 스키 두 개
+    [4, W - 12].forEach(x => { rr(g, x, 92, 8, 46, 4); g.fillStyle = '#c9ced6'; g.fill(); rr(g, x, 132, 8, 6, 3); g.fillStyle = '#888'; g.fill(); });
+    paint(g, W / 2 - 16, 40, 32, 90, 14, c, { shadow: true });
+    glass(g, () => trap(g, W / 2 - 10, W / 2 + 10, 88, W / 2 - 14, W / 2 + 14, 98), W / 2 - 14, 88, 28, 10, { light: true });
+    seatTop(g, W / 2 - 9, 44, 18, 36, '#1d1d1f');
+    helmet(g, W / 2, 68, 9, '#ffffff');
+  },
+};
+T.minitrain = {
+  name: '꼬마기차', W: 56, size: 0.95, fixed: ['#e53935', '#1e63d0', '#2e7d32'], draw: (g, W, c) => {
+    const H = VEH_LEN;
+    wheels(g, W, [H * 0.2, H * 0.48, H * 0.76], { tw: 8, tl: 14 });
+    paint(g, 2, 50, W - 4, 86, 8, c, { shadow: true });
+    roofPanel(g, 6, 50, W - 12, 34, 4, '#1d1d1f');                                 // 운전실 지붕
+    // 보일러 + 굴뚝
+    rr(g, 8, 86, W - 16, 44, 18); const bg2 = g.createLinearGradient(8, 0, W - 8, 0);
+    bg2.addColorStop(0, '#222'); bg2.addColorStop(0.5, '#555'); bg2.addColorStop(1, '#222'); g.fillStyle = bg2; g.fill();
+    circle(g, W / 2, 118, 8); g.fillStyle = '#111'; g.fill(); circle(g, W / 2, 118, 5); g.fillStyle = '#333'; g.fill();
+    circle(g, W / 2, 100, 4); g.fillStyle = '#ffd24d'; g.fill();
+    // 뒤 객차
+    paint(g, 6, 2, W - 12, 42, 6, '#fdd835', { shadow: true });
+    seatTop(g, 12, 10, W - 24, 10, '#8b2b2b'); seatTop(g, 12, 26, W - 24, 10, '#8b2b2b');
+    line(g, W / 2, 44, W / 2, 50, '#333', 3);
+    headlights(g, W, H - 6, { w: 10, h: 4, inset: W / 2 - 5 });
+  },
+};
+T.lowrider = {
+  name: '컨버터블SUV', W: 62, size: 0.95, draw: (g, W, c, o) => {
+    passenger(g, W, c, { hood: 34, ws: 6, roof: 64, rear: 0, open: true, r: 12, tw: 10, tl: 26, seat: o.seat ?? '#3b3b3b' });
+    rr(g, 4, 52, W - 8, 5, 2); g.fillStyle = '#2b2b2b'; g.fill();                  // 롤바
+  },
+};
+T.wrecker = {
+  name: '대형견인차', W: 64, size: 1.1, fixed: ['#fb8c00', '#e53935'], draw: (g, W, c) => {
+    const H = VEH_LEN;
+    wheels(g, W, [H * 0.12, H * 0.26, H * 0.8], { tw: 10, tl: 20 });
+    paint(g, 0, 10, W, H - 50, 5, '#3a3d42', { shadow: true });
+    rr(g, W / 2 - 6, 0, 12, 70, 3); g.fillStyle = '#fdd835'; g.fill();
+    rr(g, W / 2 - 14, -2, 28, 8, 3); g.fillStyle = '#333'; g.fill();
+    for (let y = 8; y < 68; y += 8) line(g, W / 2 - 6, y, W / 2 + 6, y + 4, 'rgba(0,0,0,0.4)', 1.5);
+    cab(g, W, c, { len: 40, y: H - 44 });
+    lightbar(g, W, H - 44, ['#ffb300', '#ffb300']);
+  },
+};
+T.vanpolice = {
+  name: '경찰승합차', W: 60, size: 1.0, fixed: ['#f4f6f8'], draw: (g, W, c) => {
+    vanBody(g, W, c, { roofColor: '#f4f6f8' });
+    g.save(); rr(g, 0, 2, W, VEH_LEN - 4, 12); g.clip(); g.fillStyle = '#1f3b73'; g.fillRect(0, 70, W, 8); g.fillRect(0, 100, 4, 30); g.fillRect(W - 4, 100, 4, 30); g.restore();
+    lightbar(g, W, 92);
+    text(g, '경찰', W / 2, 50, 11, '#1f3b73');
+  },
+};
+T.campervan = {
+  name: '캠핑밴', W: 60, size: 0.98, draw: (g, W, c) => {
+    vanBody(g, W, c, { roofColor: '#f4f1ea' });
+    rr(g, 8, 22, W - 16, 52, 6); g.fillStyle = '#e8e2d6'; g.fill();               // 팝업 지붕
+    g.save(); rr(g, 8, 22, W - 16, 52, 6); g.clip(); for (let y = 22; y < 74; y += 6) line(g, 8, y, W - 8, y, 'rgba(0,0,0,0.12)'); g.restore();
+    rr(g, 10, 78, W - 20, 10, 3); g.fillStyle = '#2b2b2b'; g.fill();               // 자전거 거치대
+  },
+};
+T.supercar2 = {
+  name: '레이싱GT', W: 64, size: 0.95, draw: (g, W, c, o) => {
+    passenger(g, W, c, { hood: 44, ws: 20, roof: 22, rear: 18, r: 16, rf: 22, tw: 11, tl: 28, metal: true, rim: true, ri: 15, bpillar: false });
+    stripes(g, W, o.stripe ?? '#ffffff');
+    circle(g, W / 2, 98, 9); g.fillStyle = '#fff'; g.fill();
+    text(g, String(o.num ?? 8), W / 2, 98.5, 11, '#111');
+    rr(g, 0, 6, W, 7, 2); g.fillStyle = '#1d1d1f'; g.fill();
+  },
+};
+
 // ── 색상 ───────────────────────────────────────────────────
 export const COLORS = [
   ['빨간', '#e53935'], ['주황', '#fb8c00'], ['노란', '#fdd835'], ['연두', '#7cb342'], ['초록', '#2e7d32'],
@@ -938,28 +1650,46 @@ export const COLORS = [
 const GOLD = ['황금', '#e6b422'];
 const STRIPES = ['#ffffff', '#111111', '#fdd835', '#e53935'];
 
+
+// 차종별 크기 느낌 (명시 안 한 것)
+const SIZE = { sedan: 0.92, hatch: 0.85, coupe: 0.92, convertible: 0.9, suv: 0.98, jeep: 0.9, pickup: 1.0, van: 1.0, minivan: 0.98,
+  wagon: 0.95, limo: 1.12, bubble: 0.72, taxi: 0.92, police: 0.92, ambulance: 1.0, fire: 1.1, ladder: 1.12, bus: 1.12, schoolbus: 1.1,
+  minibus: 1.02, truck: 1.06, dump: 1.06, mixer: 1.06, tanker: 1.08, garbage: 1.05, tow: 1.02, crane: 1.12, excavator: 1.04, dozer: 1.0,
+  forklift: 0.75, tractor: 0.85, f1: 0.92, kart: 0.62, icecream: 0.98, camper: 1.06, post: 0.95, moto: 0.66, roller: 0.95, beetle: 0.82,
+  muscle: 0.95, rally: 0.88, monster: 1.0, buggy: 0.8, golfcart: 0.7, tuktuk: 0.72, scooter: 0.6, carrier: 1.12, logtruck: 1.08,
+  container: 1.1, snowplow: 1.06, sweeper: 0.9, tram: 1.12, foodtruck: 1.0, newsvan: 1.0, safari: 0.92, chief: 0.98, policesuv: 0.98 };
+for (const [k, v] of Object.entries(SIZE)) if (T[k] && T[k].size == null) T[k].size = v;
+
 // 차종 묶음 (배경 도로 등)
 export const GROUPS = {
-  city: ['sedan', 'hatch', 'suv', 'wagon', 'minivan', 'van', 'taxi', 'bus', 'schoolbus', 'minibus', 'bubble', 'limo', 'pickup', 'jeep', 'beetle', 'tram'],
-  work: ['police', 'ambulance', 'fire', 'ladder', 'truck', 'dump', 'mixer', 'tanker', 'garbage', 'tow', 'crane', 'excavator', 'dozer', 'forklift', 'tractor', 'roller', 'post', 'container', 'logtruck', 'carrier'],
-  fun: ['coupe', 'convertible', 'f1', 'kart', 'icecream', 'camper', 'moto', 'jeep', 'bubble', 'limo', 'pickup', 'muscle', 'rally', 'monster', 'buggy'],
+  city: ['sedan', 'hatch', 'suv', 'wagon', 'minivan', 'van', 'taxi', 'bus', 'schoolbus', 'minibus', 'bubble', 'limo', 'pickup', 'jeep', 'beetle', 'tram', 'kei', 'smart', 'ev', 'crossover', 'blackcab', 'doubledecker'],
+  work: ['police', 'ambulance', 'fire', 'ladder', 'truck', 'dump', 'mixer', 'tanker', 'garbage', 'tow', 'crane', 'excavator', 'dozer', 'forklift', 'tractor', 'roller', 'post', 'container', 'logtruck', 'carrier', 'semi', 'reefer', 'moving', 'milk'],
+  fun: ['coupe', 'convertible', 'f1', 'kart', 'icecream', 'camper', 'moto', 'jeep', 'bubble', 'limo', 'pickup', 'muscle', 'rally', 'monster', 'buggy', 'hyper', 'supercar2', 'hotrod', 'vintage', 'roadster'],
 };
 
 // 장난감 통 꾸러미 (선물 상자 하나 = 꾸러미 하나)
 export const BUNDLES = [
-  { id: 'city', name: '씽씽 도시 자동차', types: ['sedan', 'hatch', 'wagon', 'minivan', 'taxi', 'bubble', 'beetle', 'limo', 'suv'] },
-  { id: 'rescue', name: '출동! 긴급 자동차', types: ['police', 'policesuv', 'ambulance', 'fire', 'ladder', 'chief', 'tow'] },
-  { id: 'build', name: '뚝딱뚝딱 공사장', types: ['excavator', 'dozer', 'dump', 'mixer', 'crane', 'roller', 'forklift', 'logtruck'] },
-  { id: 'race', name: '부릉부릉 경주 대회', types: ['f1', 'kart', 'coupe', 'rally', 'muscle', 'monster', 'buggy'] },
-  { id: 'bus', name: '우리 동네 버스', types: ['bus', 'schoolbus', 'minibus', 'tram', 'van', 'taxi'] },
-  { id: 'delivery', name: '영차영차 배달 트럭', types: ['truck', 'container', 'carrier', 'tanker', 'post', 'pickup', 'scooter'] },
-  { id: 'clean', name: '반짝반짝 깨끗한 마을', types: ['garbage', 'sweeper', 'snowplow', 'tanker', 'tow', 'post'] },
-  { id: 'camp', name: '신나는 캠핑 여행', types: ['camper', 'jeep', 'suv', 'pickup', 'convertible', 'safari', 'buggy'] },
-  { id: 'farm', name: '농장 친구들', types: ['tractor', 'pickup', 'logtruck', 'jeep', 'forklift', 'tuktuk', 'dump'] },
-  { id: 'snack', name: '달콤한 간식차', types: ['icecream', 'foodtruck', 'tuktuk', 'golfcart', 'scooter', 'bubble'] },
-  { id: 'wheels', name: '두 바퀴 세 바퀴', types: ['moto', 'scooter', 'tuktuk', 'kart', 'golfcart', 'buggy'] },
-  { id: 'news', name: '오늘의 뉴스 출동', types: ['newsvan', 'police', 'ambulance', 'van', 'scooter', 'policesuv'] },
-  { id: 'big', name: '커다란 자동차', types: ['bus', 'fire', 'ladder', 'crane', 'container', 'carrier', 'monster', 'tram', 'camper'] },
+  { id: 'city', name: '씽씽 도시 자동차', types: ['sedan', 'hatch', 'wagon', 'minivan', 'taxi', 'bubble', 'beetle', 'limo', 'suv', 'kei', 'smart', 'ev', 'crossover'] },
+  { id: 'rescue', name: '출동! 긴급 자동차', types: ['police', 'policesuv', 'ambulance', 'fire', 'ladder', 'chief', 'tow', 'swat', 'vanpolice', 'policebike', 'interceptor', 'rescue'] },
+  { id: 'build', name: '뚝딱뚝딱 공사장', types: ['excavator', 'dozer', 'dump', 'mixer', 'crane', 'roller', 'forklift', 'logtruck', 'loader', 'backhoe', 'skidsteer'] },
+  { id: 'heavy', name: '힘센 중장비', types: ['loader', 'backhoe', 'bigcrane', 'paver', 'skidsteer', 'drill', 'bucket', 'wrecker', 'excavator', 'dozer'] },
+  { id: 'race', name: '부릉부릉 경주 대회', types: ['f1', 'kart', 'coupe', 'rally', 'muscle', 'monster', 'buggy', 'hyper', 'supercar2', 'hotrod'] },
+  { id: 'super', name: '번쩍번쩍 슈퍼카', types: ['hyper', 'supercar2', 'coupe', 'muscle', 'interceptor', 'roadster', 'ev', 'convertible'] },
+  { id: 'bus', name: '우리 동네 버스', types: ['bus', 'schoolbus', 'minibus', 'tram', 'van', 'doubledecker', 'bendybus', 'blackcab', 'minitrain'] },
+  { id: 'delivery', name: '영차영차 배달 트럭', types: ['truck', 'container', 'carrier', 'tanker', 'post', 'pickup', 'scooter', 'reefer', 'semi', 'moving', 'bakery', 'gastruck', 'pizza'] },
+  { id: 'clean', name: '반짝반짝 깨끗한 마을', types: ['garbage', 'sweeper', 'snowplow', 'tanker', 'tow', 'post', 'wrecker', 'mower'] },
+  { id: 'camp', name: '신나는 캠핑 여행', types: ['camper', 'jeep', 'suv', 'pickup', 'convertible', 'safari', 'buggy', 'surf', 'campervan', 'lowrider', 'coastguard', 'atv'] },
+  { id: 'farm', name: '농장 친구들', types: ['tractor', 'pickup', 'logtruck', 'jeep', 'forklift', 'tuktuk', 'dump', 'mower', 'milk', 'atv', 'crewcab'] },
+  { id: 'snack', name: '달콤한 간식차', types: ['icecream', 'foodtruck', 'tuktuk', 'golfcart', 'scooter', 'bubble', 'pizza', 'bakery', 'cargobike'] },
+  { id: 'wheels', name: '두 바퀴 세 바퀴', types: ['moto', 'scooter', 'tuktuk', 'kart', 'golfcart', 'buggy', 'atv', 'snowmobile', 'cargobike', 'policebike'] },
+  { id: 'news', name: '오늘의 뉴스 출동', types: ['newsvan', 'police', 'ambulance', 'van', 'scooter', 'policesuv', 'vanpolice', 'interceptor'] },
+  { id: 'big', name: '커다란 자동차', types: ['bus', 'fire', 'ladder', 'crane', 'container', 'carrier', 'monster', 'tram', 'camper', 'bigcrane', 'airportfire', 'doubledecker', 'bendybus', 'semi'] },
+  { id: 'classic', name: '옛날옛날 클래식카', types: ['vintage', 'beetle', 'hotrod', 'roadster', 'blackcab', 'bubble', 'minitrain', 'convertible'] },
+  { id: 'airport', name: '공항 친구들', types: ['stairtruck', 'tug', 'airportfire', 'bus', 'bendybus', 'tanker', 'minibus', 'forklift'] },
+  { id: 'army', name: '씩씩한 군인 아저씨', types: ['armytruck', 'humvee', 'armored', 'jeep', 'swat', 'tanker'] },
+  { id: 'winter', name: '하얀 겨울 놀이', types: ['snowmobile', 'snowplow', 'zamboni', 'suv', 'jeep', 'campervan', 'sweeper'] },
+  { id: 'electric', name: '반짝 전기차 마을', types: ['ev', 'smart', 'kei', 'tram', 'golfcart', 'bubble', 'scooter', 'crossover'] },
+  { id: 'park', name: '공원 나들이', types: ['mower', 'golfcart', 'minitrain', 'icecream', 'cargobike', 'atv', 'tuktuk', 'surf'] },
   { id: 'mix', name: '깜짝 뒤죽박죽 상자', types: 'all' },
   { id: 'gold', name: '✨ 황금 보물 상자', types: 'all', rare: 0.5, special: true },
 ];
@@ -971,7 +1701,10 @@ for (const [type, def] of Object.entries(T)) {
   colors.forEach(([cname, hex], i) => {
     const opts = {};
     if (type === 'coupe' || type === 'f1') { opts.stripe = STRIPES[i % STRIPES.length]; if (opts.stripe === hex) opts.stripe = '#ffffff'; }
-    if (type === 'f1' || type === 'rally') opts.num = (i * 7) % 99 + 1;
+    if (type === 'f1' || type === 'rally' || type === 'supercar2') opts.num = (i * 7) % 99 + 1;
+    if (type === 'supercar2' || type === 'hyper') { opts.stripe = STRIPES[i % STRIPES.length]; if (opts.stripe === hex) opts.stripe = '#111111'; }
+    if (type === 'crewcab') opts.cargo = i % 2 === 1;
+    if (type === 'semi') opts.box = ['#f4f6f8', '#e53935', '#1e63d0', '#2e7d32', '#fdd835'][i % 5];
     if (type === 'muscle') opts.stripe = ['#ffffff', '#111111'][i % 2];
     if (type === 'scooter') opts.box = i % 2 === 0;
     if (type === 'container') opts.box = ['#1e63d0', '#e53935', '#2e7d32', '#fb8c00', '#8e24aa'][i % 5];
@@ -982,14 +1715,17 @@ for (const [type, def] of Object.entries(T)) {
     CATALOG.push({ id: `${type}:${i}`, type, color: hex, opts, name, rare: false });
   });
   // 희귀 황금 버전
-  if (!['police', 'ambulance', 'fire', 'garbage', 'post', 'policesuv', 'chief'].includes(type)) {
+  if (!['police', 'ambulance', 'fire', 'garbage', 'post', 'policesuv', 'chief', 'vanpolice', 'policebike', 'swat', 'armored', 'armytruck', 'humvee'].includes(type)) {
     CATALOG.push({ id: `${type}:gold`, type, color: GOLD[1], opts: { stripe: '#ffffff', num: 1, cargo: true }, name: `황금 ${def.name}`, rare: true, metal: true });
   }
 }
 /** 경광등 위치 (차 중심 기준 y) */
-export const SIREN_Y = { police: -8, ambulance: 27, fire: 35, garbage: 30, tow: 28, chief: -26, policesuv: -26, snowplow: 15, sweeper: -8 };
+export const SIREN_Y = { interceptor: -12, swat: 34, airportfire: -52, rescue: 33, bucket: 33, wrecker: 29, vanpolice: 25, police: -8, ambulance: 27, fire: 35, garbage: 30, tow: 28, chief: -26, policesuv: -26, snowplow: 15, sweeper: -8 };
 export function vehicleType(id) { return vehicleInfo(id).type; }
 export function vehicleWidth(id) { return T[vehicleInfo(id).type].W; }
+/** 차종별 실제 크기 느낌 (경차는 작게, 버스는 크게) */
+export function vehicleSize(id) { return T[vehicleInfo(id).type].size ?? 1; }
+export const TYPE_COUNT = Object.keys(T).length;
 
 export const VEHICLE_COUNT = CATALOG.length;
 const BY_ID = Object.fromEntries(CATALOG.map(v => [v.id, v]));
