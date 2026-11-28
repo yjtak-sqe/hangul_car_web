@@ -1,0 +1,4 @@
+# 작업용 파일 (저장소에 올리지 않음)
+*.zip
+_to_delete/
+Claude outputs/
