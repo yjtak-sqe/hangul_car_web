@@ -617,6 +617,8 @@ export class GameScene extends Scene {
     if (gp) car.position.copyFrom(this.layers.drag.toLocal(gp));
     car.alpha = 1;
     this.held = { car, origin, start: { x: p.x, y: p.y }, moved: false, fresh: true, target: null, px: p.x, py: p.y };
+    // 장난감 통에서 꺼낸 차는 주차장 쪽을 바라보게 (통이 왼쪽이면 오른쪽을 향함)
+    this.held.heading = origin && this.boxSlots.includes(origin) ? (this.boxSide === 'left' ? -90 : 90) : car.angle;
     const info = vehicleInfo(car.type);
     this._nameTag(info.name, car.rare);
     // '빨간 세단' 처럼 색깔과 이름을 말한 뒤 빵빵 (긴급차는 삐뽀삐뽀)
@@ -774,7 +776,10 @@ export class GameScene extends Scene {
     const k = 1 - Math.exp(-dt * 22);
     car.x += (h.px - car.x) * k;
     car.y += (h.py - car.y) * k;
-    const sp = Math.hypot(car.x - h.lx, car.y - h.ly) / Math.max(dt, 0.001);
+    const vx = car.x - h.lx, vy = car.y - h.ly;
+    const sp = Math.hypot(vx, vy) / Math.max(dt, 0.001);
+    // 움직이는 쪽으로 차 앞머리를 돌리기 (배기가스는 자연스럽게 뒤로)
+    if (sp > 90) h.heading = Math.atan2(-vx, vy) * 180 / Math.PI;
     h.lx = car.x; h.ly = car.y;
     engine.setSpeed(sp / 1400);
     // 배기가스: 차 꽁무니에서 뿜뿜 (전기차·헬기는 없음, 비행기는 하얀 구름)
@@ -792,8 +797,8 @@ export class GameScene extends Scene {
       }
     }
     const t = this._findTarget(h.px - this.field.x, h.py - this.field.y);
-    const goal = t ? t.angle : car.angle;
-    car.angle += angDiff(car.angle, goal) * Math.min(1, dt * 14);
+    const goal = t ? t.angle : h.heading;
+    car.angle += angDiff(car.angle, goal) * Math.min(1, dt * (t ? 14 : 9));
     if (t !== h.target) {
       h.target = t;
       if (t) {
