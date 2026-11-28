@@ -20,11 +20,11 @@
 
 ## 배치 3: 긴급·안전
 - [x] unmarked 잠복경찰차 · [x] bigambulance 대형구급차 · [x] racecontrol 레이스관리차 · [x] disasterjeep 재난대응지프
-- [x] mistblower 대형송풍소방차 · [x] ladybug 소형오프로드소방차 · [x] scrumforce 대형구조차 · [x] recovery 군구난차
+- [x] mistblower 대형송풍소방차 · [x] ladybug 무당벌레소방차 · [x] scrumforce 대형구조차 · [x] recovery 군구난차
 
 ## 배치 4: 큰 중장비
-- [ ] minedump 초대형덤프 · [ ] bigshovel 초대형굴착기 · [ ] minicrawler 미니크롤러크레인 · [ ] doublearm 쌍팔굴착기
-- [ ] demolition 해체굴착기 · [ ] cattle 소운반차
+- [x] minedump 초대형덤프 · [x] bigshovel 초대형굴착기 · [x] minicrawler 미니크롤러크레인 · [x] doublearm 쌍팔굴착기
+- [x] demolition 해체굴착기 · [x] cattle 소운반차
 
 ## 배치 5: 승용·버스·탈것
 - [ ] superSUV 슈퍼SUV · [ ] boxsuv 각진SUV · [ ] minijeep 꼬마지프 · [ ] bigsuv 대형SUV
