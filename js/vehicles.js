@@ -1894,6 +1894,27 @@ export function randomVehicles(n, group = 'all', rare = 0.04) {
 
 export function randomVehicle(group = 'all') { return randomVehicles(1, group, 0.03)[0]; }
 
+/** STYLE 2 마무리: 줄무늬·글씨까지 포함해 차 전체를 둥근 덩어리처럼 한 번 더 음영 */
+function finish2(g, W) {
+  if (STYLE !== 2) return;
+  const H = VEH_LEN;
+  g.save();
+  g.globalCompositeOperation = 'source-atop';
+  const xg = g.createLinearGradient(-2, 0, W + 2, 0);
+  xg.addColorStop(0, 'rgba(0,0,0,0.5)'); xg.addColorStop(0.07, 'rgba(0,0,0,0.16)'); xg.addColorStop(0.13, 'rgba(0,0,0,0)');
+  xg.addColorStop(0.8, 'rgba(0,0,0,0)'); xg.addColorStop(0.9, 'rgba(0,0,0,0.18)'); xg.addColorStop(1, 'rgba(0,0,0,0.55)');
+  g.fillStyle = xg; g.fillRect(-M, -M, W + M * 2, H + M * 2);
+  const yg = g.createLinearGradient(0, 0, 0, H);
+  yg.addColorStop(0, 'rgba(0,0,0,0.22)'); yg.addColorStop(0.06, 'rgba(0,0,0,0)'); yg.addColorStop(0.94, 'rgba(0,0,0,0)'); yg.addColorStop(1, 'rgba(0,0,0,0.25)');
+  g.fillStyle = yg; g.fillRect(-M, -M, W + M * 2, H + M * 2);
+  // 왼쪽 어깨를 따라 흐르는 밝은 반사 (줄무늬 위에도)
+  const hx = W * 0.16;
+  const hg = g.createLinearGradient(hx - 3, 0, hx + 3, 0);
+  hg.addColorStop(0, 'rgba(255,255,255,0)'); hg.addColorStop(0.5, 'rgba(255,255,255,0.22)'); hg.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = hg; g.fillRect(hx - 3, 8, 6, H - 16);
+  g.restore();
+}
+
 // ── 굽기 ───────────────────────────────────────────────────
 /** 견본용: 캐시 없이 그림체를 골라 캔버스로 그리기 */
 export function drawVehicleCanvas(id, style = 1, res = RESV) {
@@ -1904,6 +1925,7 @@ export function drawVehicleCanvas(id, style = 1, res = RESV) {
     c.width = Math.ceil((W + M * 2) * res); c.height = Math.ceil((VEH_LEN + M * 2) * res);
     const g = c.getContext('2d'); g.scale(res, res); g.translate(M, M); g.lineJoin = 'round';
     def.draw(g, W, v.color, v.opts || {});
+    finish2(g, W);
     return c;
   } finally { STYLE = prev; }
 }
@@ -1922,6 +1944,7 @@ export function vehicleTexture(id) {
   g.translate(M, M);
   g.lineJoin = 'round';
   def.draw(g, W, v.color, v.opts || {});
+  finish2(g, W);
   if (v.rare) {
     // 반짝이는 황금 광택
     g.save();
