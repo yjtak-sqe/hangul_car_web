@@ -12,7 +12,7 @@ function setup() {
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
   renderer.setPixelRatio(1);
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.05;
+  renderer.toneMappingExposure = 0.82;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -79,12 +79,12 @@ export function renderPatrolCar3D(opt = {}) {
   scene.environment = env;
 
   const black = paintMat(0x16181d);
-  const white = paintMat(0xf3f5f7);
+  const white = paintMat(0xe8ebee, { envMapIntensity: 0.75 });
   const glass = new THREE.MeshPhysicalMaterial({ color: 0x0b1220, roughness: 0.04, metalness: 0.1, clearcoat: 1, envMapIntensity: 1.6 });
   const rubber = new THREE.MeshStandardMaterial({ color: 0x151515, roughness: 0.85 });
   const rim = new THREE.MeshStandardMaterial({ color: 0xc9ced6, roughness: 0.25, metalness: 1 });
   const chrome = new THREE.MeshStandardMaterial({ color: 0xdfe4ea, roughness: 0.12, metalness: 1 });
-  const redLamp = new THREE.MeshStandardMaterial({ color: 0xff2020, emissive: 0xff1010, emissiveIntensity: 1.4, roughness: 0.2 });
+  const redLamp = new THREE.MeshStandardMaterial({ color: 0xff2020, emissive: 0xff1010, emissiveIntensity: 0.6, roughness: 0.2 });
   const headLamp = new THREE.MeshStandardMaterial({ color: 0xfff6dc, emissive: 0xfff1c8, emissiveIntensity: 0.9, roughness: 0.1 });
   const tailLamp = new THREE.MeshStandardMaterial({ color: 0xd01818, emissive: 0x900000, emissiveIntensity: 0.8, roughness: 0.15 });
 
@@ -95,8 +95,8 @@ export function renderPatrolCar3D(opt = {}) {
   const tireGeo = new THREE.CylinderGeometry(0.34, 0.34, 0.26, 32); tireGeo.rotateZ(Math.PI / 2);
   const rimGeo = new THREE.CylinderGeometry(0.22, 0.22, 0.27, 24); rimGeo.rotateZ(Math.PI / 2);
   for (const z of [1.42, -1.38]) for (const s of [-1, 1]) {
-    add(tireGeo, rubber, s * (W / 2 - 0.1), 0.34, z);
-    add(rimGeo, rim, s * (W / 2 - 0.09), 0.34, z);
+    add(tireGeo, rubber, s * (W / 2 - 0.02), 0.34, z);
+    add(rimGeo, rim, s * (W / 2 - 0.01), 0.34, z);
   }
 
   // 아래 차체: 옆면·둥근 모서리는 검정, 윗면은 흰색 (일본 순찰차 투톤)
@@ -111,22 +111,29 @@ export function renderPatrolCar3D(opt = {}) {
   const hood = slab(roundRect(0.9, 1.0, 0.35), 0.01, 0.07, 6);
   add(hood, white, 0, 0.83, 1.55);
 
-  // 유리 지붕(그린하우스): 앞뒤가 비스듬한 돔
-  const cabin = slab(roundRect(1.5, 2.25, 0.42), 0.12, 0.3, 12);
-  add(cabin, glass, 0, 0.84, -0.12);
-  // 지붕 (흰색)
-  const roof = slab(roundRect(1.28, 1.22, 0.32), 0.03, 0.08, 8);
-  add(roof, white, 0, 1.3, -0.22);
+  // 유리 지붕(그린하우스): 옆에서 본 모양(뒤유리 → 지붕 → 앞유리)을 폭 방향으로 밀어 만든다
+  const prof = new THREE.Shape();
+  prof.moveTo(-1.5, 0);
+  prof.bezierCurveTo(-1.2, 0.08, -0.95, 0.4, -0.7, 0.47);
+  prof.lineTo(0.3, 0.5);
+  prof.bezierCurveTo(0.6, 0.48, 0.95, 0.2, 1.25, 0);
+  prof.lineTo(-1.5, 0);
+  const cw = 1.34;
+  const cabin = new THREE.ExtrudeGeometry(prof, { depth: cw, bevelEnabled: true, bevelThickness: 0.12, bevelSize: 0.08, bevelSegments: 8, curveSegments: 32 });
+  cabin.rotateY(-Math.PI / 2); cabin.translate(cw / 2, 0, 0); cabin.computeVertexNormals();
+  add(cabin, glass, 0, 0.82, -0.05);
+  // 지붕 (흰색): 유리 위 평평한 부분만 덮는다
+  const roof = slab(roundRect(1.3, 0.92, 0.3), 0.02, 0.06, 8);
+  add(roof, white, 0, 1.32, -0.25);
   // 문 기둥 (가운데 B필러)
-  const pillar = new THREE.BoxGeometry(1.52, 0.2, 0.08);
-  add(pillar, black, 0, 1.12, 0.25);
+  
 
   // 경광등
   const barBase = slab(roundRect(1.0, 0.24, 0.1), 0.02, 0.04, 4);
-  add(barBase, chrome, 0, 1.42, -0.2);
+  add(barBase, chrome, 0, 1.4, -0.25);
   for (const s of [-1, 1]) {
     const lamp = slab(roundRect(0.44, 0.2, 0.08), 0.04, 0.05, 6);
-    add(lamp, redLamp, s * 0.25, 1.47, -0.2);
+    add(lamp, redLamp, s * 0.25, 1.45, -0.25);
   }
   // 앞·뒤 등
   for (const s of [-1, 1]) {
