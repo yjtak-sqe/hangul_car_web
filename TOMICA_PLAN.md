@@ -39,8 +39,8 @@
 언리미티드·드림 토미카(영화·만화 캐릭터 차)는 저작권 캐릭터라 만들지 않는다.
 
 ## 배치 6: 하늘·군용·레이싱
-- [ ] tank 전차 · [ ] combatvehicle 기동전투차 · [ ] bluejet 곡예비행기 · [ ] fighter 전투기 · [ ] airliner 여객기 · [ ] doctorheli 닥터헬기
-- [ ] silhouette 실루엣레이서 · [ ] lemans 내구레이스카 · [ ] sixwheel 6바퀴경주차 · [ ] raceteam 경주차운반트럭 · [ ] mini4wd 미니카
+- [x] tank 전차 · [x] combatvehicle 기동전투차 · [x] bluejet 곡예비행기 · [x] fighter 전투기 · [x] airliner 여객기 · [x] doctorheli 닥터헬기
+- [x] silhouette 실루엣레이서 · [x] lemans 내구레이스카 · [x] sixwheel 6바퀴경주차 · [x] raceteam 경주차운반트럭 · [x] mini4wd 미니카
 
 ## 배치 7: 스포츠카 종류·도로 서비스
 - [ ] popup 팝업라이트스포츠카 · [ ] classicmini 꼬마클래식카 · [ ] steeltruck 각진전기트럭 · [ ] safetycar 세이프티카
