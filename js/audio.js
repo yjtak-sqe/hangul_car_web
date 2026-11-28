@@ -131,26 +131,46 @@ const LETTER_SAY = {
 // 3) 그래도 없으면 브라우저 음성
 let voiceIndex = null;
 const voiceReady = fetch('voice/index.json').then(r => r.ok ? r.json() : null).then(j => { voiceIndex = j; }).catch(() => {});
-const clipCache = {};
 let voiceToken = 0;
+let voiceNodes = [];
+const bufCache = {};      // path → Promise<AudioBuffer>
 
-function clip(path) {
-  if (!clipCache[path]) { const a = new Audio('voice/' + path); a.preload = 'auto'; clipCache[path] = a; }
-  return clipCache[path];
+// 소리 파일을 미리 받아 풀어 둔다 (누르자마자 나오도록). Web Audio 가 없으면 null
+function loadBuf(path) {
+  if (!bufCache[path]) {
+    bufCache[path] = fetch('voice/' + path)
+      .then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })
+      .then(ab => {
+        const dc = ctx || (loadBuf.dc ||= new (window.OfflineAudioContext || window.webkitOfflineAudioContext)(1, 1, 24000));
+        return new Promise((res, rej) => dc.decodeAudioData(ab, res, rej));
+      })
+      .catch(() => { delete bufCache[path]; return null; });
+  }
+  return bufCache[path];
 }
-function playClip(path, token) {
-  return new Promise(res => {
-    if (token !== voiceToken) return res(false);
-    const a = clip(path);
-    a.currentTime = 0;
-    a.onended = () => res(true);
-    a.onerror = () => res(false);
-    a.play().catch(() => res(false));
-  });
+
+function pathsFor(text, lang) {
+  if (!voiceIndex) return null;
+  const table = voiceIndex[lang] || {};
+  const key = lang === 'en' ? (text.length === 1 ? text.toUpperCase() : text.toLowerCase()) : text;
+  if (table[key]) return [table[key]];
+  if (lang === 'ko' && !/\s/.test(key) && key.length <= 4 && [...key].every(c => table[c])) return [...key].map(c => table[c]);
+  return null;
 }
+
+/** 다음에 말할 내용을 미리 받아 두기 (화면이 열릴 때 부르면 첫 재생도 바로 나옴) */
+export async function preloadSpeech(rawText) {
+  await voiceReady;
+  const raw = String(rawText).trim();
+  const en = /^[A-Za-z]+$/.test(raw);
+  const ps = pathsFor(en ? raw : (JAMO_SAY[raw] || raw), en ? 'en' : 'ko');
+  if (ps) ps.forEach(loadBuf);
+}
+
 function stopVoice() {
   voiceToken++;
-  for (const a of Object.values(clipCache)) { if (!a.paused) a.pause(); }
+  for (const n of voiceNodes) { try { n.stop(); } catch {} }
+  voiceNodes = [];
   if (ttsAudio) ttsAudio.pause();
   if (window.speechSynthesis) window.speechSynthesis.cancel();
 }
@@ -158,21 +178,34 @@ function stopVoice() {
 /** 미리 만든 음성으로 말하기. 성공하면 true */
 async function speakFile(text, lang) {
   await voiceReady;
-  if (!voiceIndex) return false;
-  const table = voiceIndex[lang] || {};
-  const key = lang === 'en' ? (text.length === 1 ? text.toUpperCase() : text.toLowerCase()) : text;
+  const paths = pathsFor(text, lang);
+  if (!paths) return false;
   stopVoice();
   const token = voiceToken;
-  if (table[key]) return playClip(table[key], token);
-  if (lang === 'ko' && !/\s/.test(key) && key.length <= 4 && [...key].every(c => table[c])) {
-    for (const c of key) {
-      const ok = await playClip(table[c], token);
-      if (!ok) return token === voiceToken ? false : true;
+  unlockAudio();
+  const bufs = await Promise.all(paths.map(loadBuf));
+  if (token !== voiceToken) return true;          // 그사이 다른 말을 눌렀음
+  if (!ctx || bufs.some(b => !b)) {
+    // Web Audio 를 못 쓰면 <audio> 로 차례대로
+    for (const p of paths) {
+      if (token !== voiceToken) return true;
+      const a = new Audio('voice/' + p);
+      const ok = await new Promise(res => { a.onended = () => res(true); a.onerror = () => res(false); a.play().catch(() => res(false)); });
+      if (!ok) return false;
     }
     return true;
   }
-  return false;
+  if (!voiceGain) { voiceGain = ctx.createGain(); voiceGain.gain.value = 1; voiceGain.connect(ctx.destination); }
+  let t = ctx.currentTime + 0.02;
+  for (const b of bufs) {
+    const src = ctx.createBufferSource();
+    src.buffer = b; src.connect(voiceGain); src.start(t);
+    voiceNodes.push(src);
+    t += b.duration + (bufs.length > 1 ? 0.04 : 0);
+  }
+  return true;
 }
+let voiceGain = null;
 
 export async function speak(rawText) {
   const raw = String(rawText).trim();

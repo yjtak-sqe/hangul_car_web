@@ -58,4 +58,5 @@ git add -A && git commit -m "..." && git push
 ## 음성 (voice/)
 - `voice/index.json` + `voice/ko/*.mp3`, `voice/en/*.mp3`: Google Cloud Text-to-Speech(Chirp 3 HD, 목소리 Callirrhoe)로 미리 만든 음성.
 - 다시 만들기: `tools/voice-google.html` 을 열고 API 키 넣기 → 전체 만들기 → 압축 파일 받기 → `voice/` 폴더 교체. 목록은 `tools/voice-list.json`.
+- 앞뒤 무음은 ffmpeg 로 잘라 냄 (silenceremove). 소리가 비어 나오는 글자(예: 아, 해)는 "아..." 처럼 말줄임표를 붙여 다시 만듦.
 - 게임은 ① 전체 문장 파일 → ② 짧은 한글 단어는 글자 파일 이어 붙이기 → ③ 브라우저 음성 순서로 말해요.

@@ -9,7 +9,7 @@ import { bakeParkingLot } from '../lot.js';
 import { Ease } from '../tween.js';
 import { Button, BTN, label, speakerIcon, checkIcon, glowSprite, musicIcon } from '../ui.js';
 import { CarView, Particles } from '../fx.js';
-import { playBgm, stopBgm, speak, sfx, unlockAudio, isMusicOn, setMusic } from '../audio.js';
+import { playBgm, stopBgm, speak, preloadSpeech, sfx, unlockAudio, isMusicOn, setMusic } from '../audio.js';
 import { MenuScene } from './menu.js';
 
 // 배치 영역 (설계 좌표)
@@ -108,6 +108,8 @@ export class GameScene extends Scene {
   }
 
   _label(x, y) {
+    preloadSpeech(this.ch);
+    if (this.wordMode && state.word) preloadSpeech(Array.isArray(state.word) ? state.word.join('') : String(state.word));
     const c = new Container();
     c.position.set(Math.max(LOT.x + 70, x), y);
     const glow = glowSprite(0xffd23f, 1.6, 0.35);
