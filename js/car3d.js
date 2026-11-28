@@ -155,7 +155,7 @@ export function renderPatrolCar3D(opt = {}) {
   const tex = new THREE.CanvasTexture(tc); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
   const decal = new THREE.Mesh(new THREE.PlaneGeometry(1.05, 0.26), new THREE.MeshPhysicalMaterial({ map: tex, transparent: true, roughness: 0.3, clearcoat: 1 }));
   decal.rotation.x = -Math.PI / 2; decal.rotation.z = Math.PI;   // 앞(아래)에서 바로 읽히게
-  decal.position.set(0, 0.845, 1.6);
+  decal.position.set(0, 0.875, 1.6);
   car.add(decal);
   scene.add(car);
 
