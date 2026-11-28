@@ -839,7 +839,14 @@ export class GameScene extends Scene {
       const t = label(String(k + 1), r * 1.2, 0x412402, { shadow: false });
       b.addChild(t);
       const n = Math.hypot(p.dx, p.dy) || 1;
-      b.position.set(p.x - p.dx / n * r * 1.6, p.y - p.dy / n * r * 1.6);
+      // 획 시작점 바로 뒤에, 다른 번호와 겹치면 조금씩 더 뒤로
+      let d = r * 1.6, bx, by;
+      for (let i = 0; i < 6; i++) {
+        bx = p.x - p.dx / n * d; by = p.y - p.dy / n * d;
+        if (!badges.children.some(o => Math.hypot(o.x - bx, o.y - by) < r * 2.1)) break;
+        d += r * 1.1;
+      }
+      b.position.set(bx, by);
       b.scale.set(0);
       badges.addChild(b);
       this.tw(b.scale, { x: 1, y: 1 }, { duration: 300, ease: Ease.outBackBig });
