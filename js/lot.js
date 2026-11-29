@@ -1,7 +1,8 @@
 // 글자 모양 주차장을 한 장의 텍스처로 굽기
 // 잔디 광장 + 산울타리 + 연석/아스팔트 도로 + 흰 차선·칸 구분선·P 표시 + 나무·꽃·가로등
 import { bake, rng, THEMES } from './art.js';
-import { plazaStyle, tod, hydrant, cone, barrel, dirtPile, snowPine, snowman } from './places.js';
+import { plazaStyle, tod } from './places.js';
+import { groundDetail, roadDetail, planDecor, drawDecor } from './lotdecor.js';
 
 function rr(g, x, y, w, h, r) {
   g.beginPath();
@@ -172,18 +173,21 @@ export function bakeParkingLot(lay, theme, pad, roadW, placeId = 'city') {
     g.fillStyle = ish; g.fillRect(ix, iy, iw, 18);
     g.restore();
 
+    if (ps) { g.save(); rr(g, ix, iy, iw, ih, 24); g.clip(); groundDetail(placeId, g, { ix, iy, iw, ih, R, ti }); g.restore(); }
+
     // ── 장식: 나무·덤불·가로등 (도로와 겹치지 않는 곳)
     const decor = [];
+    let edgeItems = [];
     const free = (x, y, r) => x - r > ix + 4 && x + r < ix + iw - 4 && y - r > iy + 4 && y + r < iy + ih - 4 &&
       distToRoads(x, y, roads) > roadW / 2 + r + 8 && decor.every(d => Math.hypot(d.x - x, d.y - y) > d.r + r + 6);
-    for (let k = 0; k < 260 && decor.length < 14; k++) {
-      const r = R() < 0.45 ? 16 + R() * 10 : 9 + R() * 5;
-      const x = ix + R() * iw, y = iy + R() * ih;
-      if (!free(x, y, r)) continue;
-      const big = r > 15;
-      const kind = placeId === 'fire' ? (big ? 'tree' : 'hydrant') : placeId === 'build' ? (big ? (R() < 0.5 ? 'dirt' : 'barrel') : 'cone')
-        : placeId === 'snow' ? (big ? 'pine' : 'snowman') : (big ? 'tree' : 'bush');
-      decor.push({ x, y, r, kind });
+    if (ps) {
+      edgeItems = planDecor(placeId, { free, decor, R, ix, iy, iw, ih, slots, roadW, distToRoads: (x, y) => distToRoads(x, y, roads) });
+    } else {
+      for (let k = 0; k < 260 && decor.length < 14; k++) {
+        const r = R() < 0.45 ? 16 + R() * 10 : 9 + R() * 5;
+        const x = ix + R() * iw, y = iy + R() * ih;
+        if (free(x, y, r)) decor.push({ x, y, r, kind: r > 15 ? 'tree' : 'bush' });
+      }
     }
     // 가로등: 도로 바로 옆
     for (let k = 0; k < 200 && lamps.length < 5; k++) {
@@ -227,6 +231,8 @@ export function bakeParkingLot(lay, theme, pad, roadW, placeId = 'city') {
       }
     }
 
+    if (ps) roadDetail(placeId, g, roads, roadW, R, ti);
+
     // ── 흰 차선 (도로 양쪽 가장자리 실선)
     const edge = roadW / 2 - 4;
     g.strokeStyle = 'rgba(255,255,255,0.9)'; g.lineWidth = 2.2;
@@ -254,12 +260,8 @@ export function bakeParkingLot(lay, theme, pad, roadW, placeId = 'city') {
     }
 
     // ── 장식 그리기 (도로 위가 아닌 곳)
-    const DRAW = {
-      tree: d => tree(g, d.x, d.y, d.r, R), bush: d => bush(g, d.x, d.y, d.r, R),
-      hydrant: d => hydrant(g, d.x, d.y, d.r * 0.8), cone: d => cone(g, d.x, d.y, d.r * 0.8), barrel: d => barrel(g, d.x, d.y, d.r * 0.75),
-      dirt: d => dirtPile(g, d.x, d.y, d.r), pine: d => snowPine(g, d.x, d.y, d.r, R), snowman: d => snowman(g, d.x, d.y, d.r * 0.9),
-    };
-    decor.forEach(d => DRAW[d.kind](d));
+    if (ps) drawDecor(placeId, g, decor, edgeItems, R);
+    else decor.forEach(d => (d.kind === 'tree' ? tree(g, d.x, d.y, d.r, R) : bush(g, d.x, d.y, d.r, R)));
     lamps.forEach(l => lamp(g, l.x, l.y, l.ang));
   });
 
