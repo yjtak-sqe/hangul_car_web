@@ -1,6 +1,7 @@
 // 글자 모양 주차장을 한 장의 텍스처로 굽기
 // 잔디 광장 + 산울타리 + 연석/아스팔트 도로 + 흰 차선·칸 구분선·P 표시 + 나무·꽃·가로등
-import { bake, rng } from './art.js';
+import { bake, rng, THEMES } from './art.js';
+import { plazaStyle, tod, hydrant, cone, barrel, dirtPile, snowPine, snowman } from './places.js';
 
 function rr(g, x, y, w, h, r) {
   g.beginPath();
@@ -93,7 +94,9 @@ function lamp(g, x, y, ang) {
  * lay: buildLayout 결과, pad: 광장 여백
  * 반환: { tex, x, y, lamps:[{x,y}] }  (x,y = 레이아웃 좌표계에서 텍스처 왼쪽 위)
  */
-export function bakeParkingLot(lay, theme, pad, roadW) {
+export function bakeParkingLot(lay, theme, pad, roadW, placeId = 'city') {
+  const ps = plazaStyle(placeId);
+  const ti = Math.max(0, THEMES.indexOf(theme));
   const { bounds: b, roads, slots } = lay;
   const m = 26;
   const px = b.x0 - pad, py = b.y0 - pad;
@@ -111,29 +114,57 @@ export function bakeParkingLot(lay, theme, pad, roadW) {
     g.shadowColor = 'rgba(0,0,0,0.45)'; g.shadowBlur = 22; g.shadowOffsetY = 12;
     rr(g, px, py, pw, ph, 34); g.fillStyle = '#2f6b28'; g.fill();
     g.restore();
-    // 울타리 덤불 테두리
+    // 테두리: 도시=덤불, 소방서=빨강·흰 연석, 공사장=주황·흰 방호벽, 눈 마을=눈 둔덕
     g.save(); rr(g, px, py, pw, ph, 34); g.clip();
     const per = 2 * (pw + ph);
-    for (let s = 0; s < per; s += 9) {
+    for (let s = 0, k = 0; s < per; s += 9, k++) {
       let x, y;
       if (s < pw) { x = px + s; y = py; } else if (s < pw + ph) { x = px + pw; y = py + s - pw; }
       else if (s < 2 * pw + ph) { x = px + pw - (s - pw - ph); y = py + ph; } else { x = px; y = py + ph - (s - 2 * pw - ph); }
-      const r = 9 + R() * 5;
-      const gr = g.createRadialGradient(x - 3, y - 3, 1, x, y, r);
-      gr.addColorStop(0, night ? '#3f7a35' : '#6cc04a'); gr.addColorStop(1, night ? '#16361a' : '#2f6b28');
-      g.fillStyle = gr; g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
+      if (!ps) {
+        const r = 9 + R() * 5;
+        const gr = g.createRadialGradient(x - 3, y - 3, 1, x, y, r);
+        gr.addColorStop(0, night ? '#3f7a35' : '#6cc04a'); gr.addColorStop(1, night ? '#16361a' : '#2f6b28');
+        g.fillStyle = gr; g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
+      } else if (placeId === 'snow') {
+        const r = 11 + R() * 6;
+        const gr = g.createRadialGradient(x - 3, y - 4, 1, x, y, r);
+        gr.addColorStop(0, tod('#ffffff', ti)); gr.addColorStop(1, tod('#c3d3ea', ti));
+        g.fillStyle = gr; g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
+      } else {
+        const seg = Math.floor(s / 27) % 2;
+        g.fillStyle = tod(seg ? ps.edge2 : ps.edge, ti);
+        g.beginPath(); g.arc(x, y, 12, 0, Math.PI * 2); g.fill();
+      }
     }
     g.restore();
     // 잔디
     const ix = px + 12, iy = py + 12, iw = pw - 24, ih = ph - 24;
     rr(g, ix, iy, iw, ih, 24);
     const lg = g.createLinearGradient(0, iy, 0, iy + ih);
-    lg.addColorStop(0, theme.ground[0]); lg.addColorStop(1, theme.ground[1]);
+    lg.addColorStop(0, ps ? tod(ps.fill[0], ti) : theme.ground[0]); lg.addColorStop(1, ps ? tod(ps.fill[1], ti) : theme.ground[1]);
     g.fillStyle = lg; g.fill();
     g.save(); rr(g, ix, iy, iw, ih, 24); g.clip();
-    for (let x = ix, k = 0; x < ix + iw; x += 26, k++) {          // 잔디 깎은 줄
-      g.fillStyle = k % 2 ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.04)';
-      g.fillRect(x, iy, 26, ih);
+    if (!ps) {
+      for (let x = ix, k = 0; x < ix + iw; x += 26, k++) {          // 잔디 깎은 줄
+        g.fillStyle = k % 2 ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.04)';
+        g.fillRect(x, iy, 26, ih);
+      }
+    } else if (placeId === 'fire') {                                   // 콘크리트 줄눈
+      g.strokeStyle = 'rgba(0,0,0,0.12)'; g.lineWidth = 1.5;
+      for (let x = ix; x < ix + iw; x += 48) { g.beginPath(); g.moveTo(x, iy); g.lineTo(x, iy + ih); g.stroke(); }
+      for (let y = iy; y < iy + ih; y += 48) { g.beginPath(); g.moveTo(ix, y); g.lineTo(ix + iw, y); g.stroke(); }
+    } else if (placeId === 'build') {                                  // 바퀴 자국과 자갈
+      g.strokeStyle = 'rgba(70,40,10,0.18)'; g.lineWidth = 5;
+      for (let k = 0; k < 6; k++) {
+        const y0 = iy + R() * ih, y1 = iy + R() * ih;
+        [0, 14].forEach(o => { g.beginPath(); g.moveTo(ix, y0 + o); g.bezierCurveTo(ix + iw * 0.3, y0 + o + 60, ix + iw * 0.6, y1 + o - 60, ix + iw, y1 + o); g.stroke(); });
+      }
+      for (let k = 0; k < 160; k++) { g.fillStyle = k % 2 ? 'rgba(255,240,210,0.35)' : 'rgba(60,35,10,0.3)'; g.fillRect(ix + R() * iw, iy + R() * ih, 2.5, 2.5); }
+    } else {                                                           // 눈 반짝이
+      for (let k = 0; k < 140; k++) { g.fillStyle = 'rgba(255,255,255,0.9)'; g.fillRect(ix + R() * iw, iy + R() * ih, 2, 2); }
+      g.fillStyle = 'rgba(140,170,215,0.12)';
+      for (let k = 0; k < 10; k++) { g.beginPath(); g.ellipse(ix + R() * iw, iy + R() * ih, 30 + R() * 40, 12 + R() * 10, R(), 0, Math.PI * 2); g.fill(); }
     }
     // 보도블록 테두리 안쪽 그림자
     const ish = g.createLinearGradient(0, iy, 0, iy + 18);
@@ -148,7 +179,11 @@ export function bakeParkingLot(lay, theme, pad, roadW) {
     for (let k = 0; k < 260 && decor.length < 14; k++) {
       const r = R() < 0.45 ? 16 + R() * 10 : 9 + R() * 5;
       const x = ix + R() * iw, y = iy + R() * ih;
-      if (free(x, y, r)) decor.push({ x, y, r, kind: r > 15 ? 'tree' : 'bush' });
+      if (!free(x, y, r)) continue;
+      const big = r > 15;
+      const kind = placeId === 'fire' ? (big ? 'tree' : 'hydrant') : placeId === 'build' ? (big ? (R() < 0.5 ? 'dirt' : 'barrel') : 'cone')
+        : placeId === 'snow' ? (big ? 'pine' : 'snowman') : (big ? 'tree' : 'bush');
+      decor.push({ x, y, r, kind });
     }
     // 가로등: 도로 바로 옆
     for (let k = 0; k < 200 && lamps.length < 5; k++) {
@@ -164,7 +199,7 @@ export function bakeParkingLot(lay, theme, pad, roadW) {
       lamps.push({ x, y, ang: Math.atan2(-nx, ny), hx: x - nx * 17, hy: y - ny * 17 });
     }
     // 꽃 점
-    for (let k = 0; k < 90; k++) {
+    for (let k = 0; k < (ps ? 0 : 90); k++) {
       const x = ix + R() * iw, y = iy + R() * ih;
       if (distToRoads(x, y, roads) < roadW / 2 + 10) continue;
       g.fillStyle = ['#ffffff', '#ffd24d', '#ff9ec7'][k % 3];
@@ -176,7 +211,7 @@ export function bakeParkingLot(lay, theme, pad, roadW) {
     g.save(); g.translate(3, 7);
     all(() => { g.lineWidth = roadW + 16; g.strokeStyle = 'rgba(0,0,0,0.3)'; g.stroke(); });
     g.restore();
-    all(() => { g.lineWidth = roadW + 14; g.strokeStyle = night ? '#7a8192' : '#d9dde4'; g.stroke(); });
+    all(() => { g.lineWidth = roadW + 14; g.strokeStyle = placeId === 'snow' ? tod('#ffffff', ti) : night ? '#7a8192' : '#d9dde4'; g.stroke(); });
     all(() => { g.lineWidth = roadW + 6; g.strokeStyle = night ? '#5d6372' : '#b8bec8'; g.stroke(); });
     all(() => { g.lineWidth = roadW; g.strokeStyle = '#3d4047'; g.stroke(); });
     // 아스팔트 질감 (도로 영역에만)
@@ -219,7 +254,12 @@ export function bakeParkingLot(lay, theme, pad, roadW) {
     }
 
     // ── 장식 그리기 (도로 위가 아닌 곳)
-    decor.forEach(d => (d.kind === 'tree' ? tree(g, d.x, d.y, d.r, R) : bush(g, d.x, d.y, d.r, R)));
+    const DRAW = {
+      tree: d => tree(g, d.x, d.y, d.r, R), bush: d => bush(g, d.x, d.y, d.r, R),
+      hydrant: d => hydrant(g, d.x, d.y, d.r * 0.8), cone: d => cone(g, d.x, d.y, d.r * 0.8), barrel: d => barrel(g, d.x, d.y, d.r * 0.75),
+      dirt: d => dirtPile(g, d.x, d.y, d.r), pine: d => snowPine(g, d.x, d.y, d.r, R), snowman: d => snowman(g, d.x, d.y, d.r * 0.9),
+    };
+    decor.forEach(d => DRAW[d.kind](d));
     lamps.forEach(l => lamp(g, l.x, l.y, l.ang));
   });
 

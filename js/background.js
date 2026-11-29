@@ -3,7 +3,8 @@ import { Container, Sprite, TilingSprite, Graphics } from 'pixi.js';
 import { TEX, THEMES } from './art.js';
 import { randomVehicle } from './vehicles.js';
 import { CarView } from './fx.js';
-import { DW, DH } from './config.js';
+import { DW, DH, state } from './config.js';
+import { placeOf, placeSkyline, placeGround } from './places.js';
 
 const rand = (a, b) => a + Math.random() * (b - a);
 
@@ -11,6 +12,7 @@ class Layer {
   constructor(theme, w, h) {
     this.theme = theme;
     this.t = THEMES[theme];
+    this.place = placeOf(state.place);
     this.w = w; this.h = h;
     this.s = Math.min(w / DW, h / DH);
     this.view = new Container();
@@ -105,7 +107,7 @@ class Layer {
 
     // 도시 실루엣 (두 겹, 패럴랙스)
     this.city = [0, 1].map(layer => {
-      const tex = TEX.skyline[theme][layer];
+      const tex = this.place.id === 'city' ? TEX.skyline[theme][layer] : placeSkyline(this.place.id, theme, layer);
       const ts = new TilingSprite({ texture: tex, width: w, height: 220 });
       const k = (layer === 0 ? 0.95 : 0.7) * Math.max(0.6, s);
       ts.tileScale.set(k);
@@ -117,7 +119,7 @@ class Layer {
     });
 
     // 잔디
-    const ground = new Sprite(TEX.ground[theme]);
+    const ground = new Sprite(this.place.id === 'city' ? TEX.ground[theme] : placeGround(this.place.id, theme));
     ground.position.set(0, horizon);
     ground.width = w; ground.height = h - horizon + 2;
     this.view.addChild(ground);
@@ -126,7 +128,7 @@ class Layer {
     const roadH = Math.max(26, 40 * s);
     const road = new Graphics();
     road.rect(0, horizon, w, roadH).fill(t.road);
-    road.rect(0, horizon, w, 3 * s).fill({ color: 0xffffff, alpha: 0.25 });
+    road.rect(0, horizon, w, 3 * s).fill({ color: 0xffffff, alpha: this.place.id === 'snow' ? 0.85 : 0.25 });
     road.rect(0, horizon + roadH - 3 * s, w, 3 * s).fill({ color: 0x000000, alpha: 0.35 });
     this.view.addChild(road);
     const dash = new Graphics();
@@ -141,12 +143,29 @@ class Layer {
     this.view.addChild(this.traffic);
     this.cars = [];
     this.nextCar = rand(0.3, 1.5);
+
+    // 눈 마을: 펑펑 내리는 눈
+    this.flakes = [];
+    if (this.place.id === 'snow') {
+      for (let i = 0; i < 90; i++) {
+        const f = new Sprite(TEX.dot);
+        f.anchor.set(0.5);
+        const near = i % 4 === 0;
+        f.scale.set((near ? rand(0.45, 0.7) : rand(0.18, 0.38)) * Math.max(0.7, s));
+        f.alpha = near ? 0.95 : rand(0.55, 0.85);
+        f.position.set(Math.random() * w, Math.random() * h);
+        f._vy = (near ? rand(60, 90) : rand(25, 50)) * s; f._ph = rand(0, 6.28); f._sw = rand(10, 26) * s;
+        this.view.addChild(f);
+        this.flakes.push(f);
+      }
+    }
   }
 
   spawnCar() {
     const { w, s, road } = this;
     const dir = Math.random() < 0.5 ? 1 : -1;
-    const car = new CarView(randomVehicle(Math.random() < 0.7 ? 'city' : 'work'), { lights: this.t.id === 'night' });
+    const grp = this.place.bundle && Math.random() < 0.75 ? this.place.bundle : (Math.random() < 0.7 ? 'city' : 'work');
+    const car = new CarView(randomVehicle(grp), { lights: this.t.id === 'night' });
     car.setLength(Math.max(34, 52 * s));
     car.angle = dir === 1 ? -90 : 90;    // 앞(헤드라이트)이 진행 방향으로
     car.y = road.y + (dir === 1 ? road.h * 0.72 : road.h * 0.3);
@@ -186,6 +205,11 @@ class Layer {
         sh.rotation = Math.atan2(sh._vy, sh._vx);
         if (sh._life <= 0) { sh.destroy(); this.shooting = null; this.nextShoot = rand(4, 9); }
       }
+    }
+    for (const f of this.flakes) {
+      f.y += f._vy * dt;
+      f.x += Math.sin(this.time * 1.3 + f._ph) * f._sw * dt;
+      if (f.y > this.h + 10) { f.y = -10; f.x = Math.random() * w; }
     }
     this.city[0].tilePosition.x -= dt * 3;
     this.city[1].tilePosition.x -= dt * 7;

@@ -13,6 +13,7 @@ export const state = {
   theme: load('hangulCar.theme', 0),   // 0=낮 1=저녁 2=밤
   lang: load('hangulCar.lang', 'ko'),   // 'ko' | 'en'
   boxSide: load('hangulCar.boxSide', 'right'),   // 장난감 통 위치
+  place: load('hangulCar.place', 'city'),   // 장소 테마: city | fire | build | snow
   tab: load('hangulCar.lang', 'ko') === 'en' ? '대문자' : '자음',
   word: null,       // 단어 모드: 글자 배열
   wordIdx: 0,

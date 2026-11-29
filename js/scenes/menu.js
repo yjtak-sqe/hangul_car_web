@@ -8,7 +8,8 @@ import { carCount } from '../strokes.js';
 import { Ease } from '../tween.js';
 import { Button, BTN, label, sunIcon, sunsetIcon, moonIcon, fullscreenIcon, glowSprite } from '../ui.js';
 import { CarView } from '../fx.js';
-import { sfx, unlockAudio } from '../audio.js';
+import { sfx, unlockAudio, speak } from '../audio.js';
+import { PLACES, placeOf } from '../places.js';
 import { GameScene } from './game.js';
 
 const L = () => LANGS[state.lang] || LANGS.ko;
@@ -25,6 +26,7 @@ export class MenuScene extends Scene {
     this._fullscreenButton();
     this._langToggle();
     this._garageButton();
+    this._placeButton();
     if (!TABS_().includes(state.tab)) state.tab = TABS_()[0];
     this._tabs(theme);
     this.cards = null;
@@ -61,7 +63,7 @@ export class MenuScene extends Scene {
     this.view.addChild(c);
 
     // 제목 옆 자동차 (달려 들어옴)
-    const car = new CarView('coupe:0', { lights: theme.id === 'night' });
+    const car = new CarView({ fire: 'fire:0', build: 'dump:0', snow: 'snowplow:0' }[state.place] || 'coupe:0', { lights: theme.id === 'night' });
     car.setLength(96);
     car.angle = -90;
     car.position.set(-200, 122);
@@ -167,6 +169,52 @@ export class MenuScene extends Scene {
       });
       c.addChild(hit);
     });
+    this.view.addChild(c);
+  }
+
+  // ── 장소 고르기 (도시·소방서·공사장·눈 마을) ──
+  _placeButton() {
+    const cur = placeOf(state.place);
+    const b = new Button(this.world.tweens, {
+      w: 190, h: 58, text: `${cur.icon} ${cur.name}`, size: 26, colors: BTN.green, border: 'rgba(255,255,255,0.7)',
+      onTap: () => this._placePicker(),
+    });
+    b.position.set(110 + 95, 128);
+    this.view.addChild(b);
+  }
+
+  _placePicker() {
+    if (this.pickerOpen) return;
+    this.pickerOpen = true;
+    const c = new Container();
+    const dim = new Graphics().rect(-400, -400, DW + 800, 1600).fill({ color: 0x050a1e, alpha: 0.6 });
+    dim.eventMode = 'static';
+    const close = () => { this.pickerOpen = false; c.destroy({ children: true }); };
+    dim.on('pointerdown', e => { e.stopPropagation(); close(); });
+    c.addChild(dim);
+    const t = label('어디에서 주차할까요?', 44, 0xffffff, { stroke: 0x1d2a66, strokeW: 9, shadow: true, shadowA: 0.5, shadowD: 5 });
+    t.position.set(DW / 2, 250);
+    c.addChild(t);
+    PLACES.forEach((p, i) => {
+      const active = p.id === state.place;
+      const b = new Button(this.world.tweens, {
+        w: 260, h: 110, text: `${p.icon} ${p.name}`, size: 40, colors: active ? BTN.blue : BTN.green,
+        border: active ? '#ffffff' : 'rgba(255,255,255,0.6)',
+        onTap: () => {
+          speak(p.name);
+          if (p.id === state.place) { close(); return; }
+          state.place = p.id; save('hangulCar.place', p.id);
+          this.world.setTheme(state.theme);
+          this.world.goto(MenuScene, {}, { fade: false });
+        },
+      });
+      b.position.set(DW / 2 + ((i % 2) - 0.5) * 300, 380 + Math.floor(i / 2) * 140);
+      b.scale.set(0);
+      this.tw(b.scale, { x: 1, y: 1 }, { duration: 380, delay: i * 60, ease: Ease.outBackBig });
+      c.addChild(b);
+    });
+    c.alpha = 0;
+    this.tw(c, { alpha: 1 }, { duration: 200 });
     this.view.addChild(c);
   }
 

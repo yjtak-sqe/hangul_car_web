@@ -6,6 +6,7 @@ import { randomVehicles, vehicleInfo, BUNDLES, engineKind, hornKind, prebake } f
 import { CHAR_GROUPS, LANGS } from '../data.js';
 import { buildLayout, GLYPH_S, roadPoint, roadLength } from '../strokes.js';
 import { bakeParkingLot } from '../lot.js';
+import { placeOf } from '../places.js';
 import { Ease } from '../tween.js';
 import { Button, BTN, label, speakerIcon, checkIcon, glowSprite, musicIcon } from '../ui.js';
 import { CarView, Particles } from '../fx.js';
@@ -87,7 +88,7 @@ export class GameScene extends Scene {
 
     // 잔디 광장 + 글자 모양 도로 + 주차선 (한 장으로 구움)
     const roadW = d * 0.86;
-    const lot = bakeParkingLot(lay, this.theme, pad, roadW);
+    const lot = bakeParkingLot(lay, this.theme, pad, roadW, state.place);
     const lotSp = new Sprite(lot.tex);
     lotSp.position.set(ox + lot.x, oy + lot.y);
     this.layers.lot.addChild(lotSp);
@@ -296,7 +297,13 @@ export class GameScene extends Scene {
     const pool = BUNDLES.filter(b => !b.special);
     for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
     const picks = pool.slice(0, N);
-    if (Math.random() < 0.2) picks[Math.floor(Math.random() * N)] = BUNDLES.find(b => b.id === 'gold');
+    // 고른 장소에 어울리는 꾸러미는 늘 하나 들어 있게
+    const pb = placeOf(state.place).bundle;
+    if (pb && !picks.some(b => b.id === pb)) picks[Math.floor(Math.random() * N)] = BUNDLES.find(b => b.id === pb);
+    if (Math.random() < 0.2) {
+      const gi = picks.findIndex(b => b.id !== pb);
+      picks[gi >= 0 ? gi : 0] = BUNDLES.find(b => b.id === 'gold');
+    }
     const wraps = WRAPS.slice().sort(() => Math.random() - 0.5);
     const BOXES = picks.map((bd, i) => ({ theme: bd.id, name: bd.name, gold: !!bd.special,
       color: bd.special ? '#e6b422' : wraps[i][0], ribbon: bd.special ? '#fff6c8' : wraps[i][1] }));
@@ -875,7 +882,9 @@ export class GameScene extends Scene {
       this.tw(b.scale, { x: 1, y: 1 }, { duration: 300, ease: Ease.outBackBig });
     };
     engine.start('car'); engine.setSpeed(0.5);
-    horn('car');
+    const place = placeOf(state.place);
+    horn(place.id === 'fire' ? 'siren' : 'car');
+    if (place.id === 'fire') list.forEach(c => !c.car.destroyed && c.car.setLights(true));
     let time = 0, done = false;
     const end = roads.length * gap + 2.2;
     return new Promise(res => {
@@ -897,6 +906,18 @@ export class GameScene extends Scene {
           c.car.angle = c.a0 + angDiff(c.a0, goal) * k;
           if (k >= 1) c.a0 = c.car.angle;
           prog.set(c.ri, Math.max(prog.get(c.ri), Math.min(s, L)));
+          // 장소별 효과: 소방서=경광등과 물방울, 공사장=흙먼지, 눈 마을=눈보라
+          const hx = c.car.x + this.field.x, hy = c.car.y;
+          if (place.id === 'fire') {
+            c.car.tickSiren(time * 1000);
+            if (Math.random() < dt * 14) this.particles.emit(TEX.dot, hx, hy, {
+              vx: (Math.random() - 0.5) * 160, vy: -120 - Math.random() * 120, ay: 520, life: 0.6,
+              scale: 0.35 + Math.random() * 0.25, scaleTo: 0.15, tint: 0x8fd3ff, alpha: 0.9, fade: 0.5 });
+          } else if (place.id === 'build') {
+            if (Math.random() < dt * 10) this.smoke.puff(hx - q.dx * 0.2, hy - q.dy * 0.2, -q.dx, -q.dy, { tint: 0xc49a6a, size: 0.5, alpha: 0.55, life: 0.9 });
+          } else if (place.id === 'snow') {
+            if (Math.random() < dt * 12) this.smoke.puff(hx, hy, (Math.random() - 0.5) * 60, (Math.random() - 0.5) * 60, { tint: 0xffffff, size: 0.38, alpha: 0.8, life: 0.7 });
+          }
           if (s > L) c.car.alpha = Math.max(0, 1 - (s - L) / 160);
         }
         trails.clear();
@@ -906,7 +927,7 @@ export class GameScene extends Scene {
           trails.moveTo(pts[0][0], pts[0][1]);
           for (let s = 6; s < upto; s += 6) { const q = roadPoint(pts, s); trails.lineTo(q.x, q.y); }
           const q = roadPoint(pts, upto); trails.lineTo(q.x, q.y);
-          trails.stroke({ width: this.cs * 0.42, color: 0xffd23f, alpha: 0.8, cap: 'round', join: 'round' });
+          trails.stroke({ width: this.cs * 0.42, color: place.trail, alpha: 0.8, cap: 'round', join: 'round' });
         }
         if (time > end) {
           done = true;
