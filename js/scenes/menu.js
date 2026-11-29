@@ -34,6 +34,7 @@ export class MenuScene extends Scene {
   // ── 제목 ──
   _title(theme) {
     const title = L().title;
+    try { document.title = L().docTitle || title; } catch (e) {}
     const c = new Container();
     const chars = [...title];
     const texts = chars.map(ch => label(ch, 78, 0xffffff, {
@@ -42,7 +43,7 @@ export class MenuScene extends Scene {
     const gap = 2;
     let total = texts.reduce((s, t) => s + (t.text === ' ' ? 26 : t.width) + gap, -gap);
     let x = -total / 2;
-    const palette = [0xffffff, 0xffffff, 0xffffff, 0xffffff, 0xffe066, 0xffe066, 0xffffff, 0xffffff];
+    const palette = [0xffe066, 0xffe066]; // 브랜드 '삡삡'만 노란색
     texts.forEach((t, i) => {
       const w = t.text === ' ' ? 26 : t.width;
       t.x = x + w / 2;
