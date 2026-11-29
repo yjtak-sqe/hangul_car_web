@@ -10,7 +10,7 @@ export const PLACES6 = [
   { id: 'police', name: '경찰서', icon: '🚓', bundle: 'police', trail: 0x4d8bff, car: 'police:0' },
   { id: 'beach', name: '바닷가', icon: '🏖️', bundle: 'camp', trail: 0x3fe0e8, car: 'surf:0' },
   { id: 'dino', name: '공룡 정글', icon: '🦖', bundle: 'dino', trail: 0x9be15d, car: 'dinotruck:0' },
-  { id: 'space', name: '우주 기지', icon: '🚀', bundle: 'space', trail: 0xc39bff, car: 'bubble:0', night: true },
+  { id: 'space', name: '우주 기지', icon: '🚀', bundle: 'space', trail: 0xc39bff, car: 'rocketcar:0', night: true },
 ];
 
 // 새 꾸러미 (vehicles.js BUNDLES에 추가)
@@ -18,7 +18,7 @@ export const BUNDLES6 = [
   { id: 'harbor', name: '부두의 일꾼들', types: ['container', 'reefer', 'semi', 'forklift', 'crane', 'tanker', 'carrier', 'logtruck', 'truck', 'coastguard', 'patrolship'] },
   { id: 'police', name: '삐뽀삐뽀 경찰서', types: ['police', 'policesuv', 'vanpolice', 'policebike', 'interceptor', 'swat', 'unmarked'] },
   { id: 'dino', name: '쿵쿵 공룡 탐험대', types: ['dinotruck', 'fossil', 'safari', 'jeep', 'monster', 'buggy', 'atv', 'animaltruck'] },
-  { id: 'space', name: '반짝반짝 미래 자동차', types: ['bubble', 'ev', 'smart', 'hyper', 'supercar2', 'buggy', 'monster', 'atv'] },
+  { id: 'space', name: '슝슝 우주 탐험대', types: ['moonrover', 'rocketcar', 'shuttle', 'ufo', 'moonbuggy', 'spacebus', 'rockettruck', 'hovercar'] },
 ];
 
 function rr(g, x, y, w, h, r) {
