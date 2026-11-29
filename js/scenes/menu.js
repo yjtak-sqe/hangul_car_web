@@ -187,13 +187,13 @@ export class MenuScene extends Scene {
     if (this.pickerOpen) return;
     this.pickerOpen = true;
     const c = new Container();
-    const dim = new Graphics().rect(-400, -400, DW + 800, 1600).fill({ color: 0x050a1e, alpha: 0.6 });
+    const dim = new Graphics().rect(-400, -400, DW + 800, 1600).fill({ color: 0x050a1e, alpha: 0.72 });
     dim.eventMode = 'static';
     const close = () => { this.pickerOpen = false; c.destroy({ children: true }); };
     dim.on('pointerdown', e => { e.stopPropagation(); close(); });
     c.addChild(dim);
     const t = label('어디에서 주차할까요?', 44, 0xffffff, { stroke: 0x1d2a66, strokeW: 9, shadow: true, shadowA: 0.5, shadowD: 5 });
-    t.position.set(DW / 2, 250);
+    t.position.set(DW / 2, 320);
     c.addChild(t);
     PLACES.forEach((p, i) => {
       const active = p.id === state.place;
@@ -208,7 +208,7 @@ export class MenuScene extends Scene {
           this.world.goto(MenuScene, {}, { fade: false });
         },
       });
-      b.position.set(DW / 2 + ((i % 2) - 0.5) * 300, 380 + Math.floor(i / 2) * 140);
+      b.position.set(DW / 2 + ((i % 2) - 0.5) * 300, 440 + Math.floor(i / 2) * 140);
       b.scale.set(0);
       this.tw(b.scale, { x: 1, y: 1 }, { duration: 380, delay: i * 60, ease: Ease.outBackBig });
       c.addChild(b);
