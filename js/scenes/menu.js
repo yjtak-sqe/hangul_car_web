@@ -73,11 +73,36 @@ export class MenuScene extends Scene {
     });
     this.titleCar = car;
 
-    const sub = label('배울 글자를 골라보세요!', 30, theme.sub, { shadow: true, shadowA: 0.5, shadowD: 3 });
+    // 부제목: 탭마다 '삡삡자음 · 배울 글자를 골라보세요!' 처럼 바뀜
+    const sub = new Container();
     sub.position.set(DW / 2, 192);
     sub.alpha = 0;
     this.tw(sub, { alpha: 1 }, { duration: 500, delay: 600 });
     this.view.addChild(sub);
+    this.subC = sub;
+    this.subTheme = theme;
+  }
+
+  _setSub(tab, animate) {
+    const sub = this.subC;
+    if (!sub) return;
+    const [name, hint] = (L().subs && L().subs[tab]) || ['', '배울 글자를 골라보세요!'];
+    sub.removeChildren().forEach(c => c.destroy());
+    const o = { shadow: true, shadowA: 0.5, shadowD: 3 };
+    const parts = [];
+    if (name) {
+      parts.push(label(name, 32, 0xffe066, { ...o, stroke: this.subTheme.textStroke, strokeW: 6 }));
+      parts.push(label('·', 30, this.subTheme.sub, o));
+    }
+    parts.push(label(hint, 30, this.subTheme.sub, o));
+    const gap = 12;
+    const total = parts.reduce((w, t) => w + t.width + gap, -gap);
+    let x = -total / 2;
+    parts.forEach(t => { t.x = x + t.width / 2; x += t.width + gap; sub.addChild(t); });
+    if (animate) {
+      sub.scale.set(0.85);
+      this.tw(sub.scale, { x: 1, y: 1 }, { duration: 300, ease: Ease.outBack });
+    }
   }
 
   // ── 낮/저녁/밤 ──
@@ -217,6 +242,7 @@ export class MenuScene extends Scene {
     if (first) this.tabInd.x = x;
     else this.tw(this.tabInd, { x }, { duration: 320, ease: Ease.outBack });
     this.tabLabels.forEach((t, k) => { t.alpha = k === i ? 1 : 0.6; });
+    this._setSub(tab, !first);
 
     if (this.cards) {
       const old = this.cards;
