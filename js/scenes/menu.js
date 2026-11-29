@@ -88,10 +88,10 @@ export class MenuScene extends Scene {
     if (!sub) return;
     const [name, hint] = (L().subs && L().subs[tab]) || ['', '배울 글자를 골라보세요!'];
     sub.removeChildren().forEach(c => c.destroy());
-    const o = { shadow: true, shadowA: 0.5, shadowD: 3 };
+    const o = { shadow: true, shadowA: 0.5, shadowD: 3, stroke: this.subTheme.textStroke, strokeW: 5 };
     const parts = [];
     if (name) {
-      parts.push(label(name, 32, 0xffe066, { ...o, stroke: this.subTheme.textStroke, strokeW: 6 }));
+      parts.push(label(name, 32, 0xffe066, { ...o, strokeW: 6 }));
       parts.push(label('·', 30, this.subTheme.sub, o));
     }
     parts.push(label(hint, 30, this.subTheme.sub, o));
