@@ -2,6 +2,7 @@
 // 모든 차는 길이 140 기준으로 그린다 (앞 = 아래쪽, 헤드라이트가 +y 쪽).
 // 필요할 때 처음 한 번만 Canvas2D로 3배 해상도로 구워 텍스처로 캐시한다.
 import { Texture, CanvasSource } from 'pixi.js';
+import { BUNDLES6 } from './themes6.js';
 
 export const VEH_LEN = 140;
 const M = 12;          // 그림자 여백
@@ -2826,6 +2827,7 @@ export const BUNDLES = [
   { id: 'sports', name: '추억의 스포츠카', types: ['popup', 'classicmini', 'steeltruck', 'silhouette', 'vintage', 'roadster', 'beetle', 'hotrod', 'muscle'] },
   { id: 'mix', name: '깜짝 뒤죽박죽 상자', types: 'all' },
   { id: 'gold', name: '✨ 황금 보물 상자', types: 'all', rare: 0.5, special: true },
+  ...BUNDLES6,
 ];
 
 // 고정색 차종의 색 이름: 정확히 같은 색이 없으면 가장 가까운 이름

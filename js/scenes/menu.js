@@ -63,7 +63,7 @@ export class MenuScene extends Scene {
     this.view.addChild(c);
 
     // 제목 옆 자동차 (달려 들어옴)
-    const car = new CarView({ fire: 'fire:0', build: 'dump:0', snow: 'snowplow:0' }[state.place] || 'coupe:0', { lights: theme.id === 'night' });
+    const car = new CarView(placeOf(state.place).car || { fire: 'fire:0', build: 'dump:0', snow: 'snowplow:0' }[state.place] || 'coupe:0', { lights: theme.id === 'night' });
     car.setLength(96);
     car.angle = -90;
     car.position.set(-200, 122);
@@ -198,7 +198,7 @@ export class MenuScene extends Scene {
     PLACES.forEach((p, i) => {
       const active = p.id === state.place;
       const b = new Button(this.world.tweens, {
-        w: 260, h: 110, text: `${p.icon} ${p.name}`, size: 40, colors: active ? BTN.blue : BTN.green,
+        w: 220, h: 92, text: `${p.icon} ${p.name}`, size: p.name.length > 3 ? 28 : 32, colors: active ? BTN.blue : BTN.green,
         border: active ? '#ffffff' : 'rgba(255,255,255,0.6)',
         onTap: () => {
           speak(p.name);
@@ -208,7 +208,7 @@ export class MenuScene extends Scene {
           this.world.goto(MenuScene, {}, { fade: false });
         },
       });
-      b.position.set(DW / 2 + ((i % 2) - 0.5) * 300, 440 + Math.floor(i / 2) * 140);
+      b.position.set(DW / 2 + ((i % 5) - 2) * 240, 440 + Math.floor(i / 5) * 120);
       b.scale.set(0);
       this.tw(b.scale, { x: 1, y: 1 }, { duration: 380, delay: i * 60, ease: Ease.outBackBig });
       c.addChild(b);

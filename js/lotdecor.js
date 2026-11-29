@@ -4,6 +4,7 @@
 //  - planDecor:    놓을 물건 고르기 (도로와 겹치지 않게)
 //  - drawDecor:    물건 그리기
 import { tod } from './places.js';
+import { GROUND_DETAIL6, roadDetail6, SETS6, DRAW6 } from './themes6.js';
 
 const TAU = Math.PI * 2;
 
@@ -24,6 +25,7 @@ function rot(g, x, y, a, fn) { g.save(); g.translate(x, y); g.rotate(a); fn(); g
 
 // ═══════════════ 바닥 ═══════════════
 export function groundDetail(place, g, { ix, iy, iw, ih, R, ti }) {
+  if (GROUND_DETAIL6[place]) { GROUND_DETAIL6[place](g, { ix, iy, iw, ih, R, ti }); return; }
   const rx = () => ix + R() * iw, ry = () => iy + R() * ih;
   if (place === 'build') {
     // 얼룩덜룩한 흙: 진한 흙·밝은 모래 얼룩
@@ -132,7 +134,8 @@ export function roadDetail(place, g, roads, roadW, R, ti) {
       const [x, y] = p[i];
       const [x2, y2] = p[Math.min(p.length - 1, i + 1)];
       const a = Math.atan2(y2 - y, x2 - x), nx = -Math.sin(a), ny = Math.cos(a);
-      if (place === 'build') {
+      if (SETS6[place]) roadDetail6(place, g, x, y, a, nx, ny, roadW, R, ti);
+      else if (place === 'build') {
         if (R() < 0.18) { const o = (R() - 0.5) * roadW * 0.7; blob(g, x + nx * o, y + ny * o, 6 + R() * 12, 4 + R() * 6, a, 'rgba(150,100,50,0.45)'); }
         if (R() < 0.04) rot(g, x, y, a, () => { g.fillStyle = 'rgba(25,25,30,0.55)'; g.fillRect(-14, -roadW * 0.3, 28, roadW * 0.6); });  // 땜질 자국
       } else if (place === 'snow') {
@@ -151,6 +154,7 @@ export function roadDetail(place, g, roads, roadW, R, ti) {
 
 // ═══════════════ 물건 고르기 ═══════════════
 const SETS = {
+  ...SETS6,
   build: {
     big: [['pit', 3], ['bricks', 3], ['pipes', 3], ['lumber', 3], ['sand', 3], ['beams', 2], ['bags', 2], ['toilet', 1], ['mixerdrum', 1]],
     small: [['cone', 5], ['barrel', 3], ['rocks', 2], ['wheelbarrow', 2], ['brick1', 2]],
@@ -186,7 +190,7 @@ export function planDecor(place, { free, decor, R, ix, iy, iw, ih, slots, roadW,
     if (free(x, y, r)) decor.push({ x, y, r, kind: pick(set.small, R), rot: R() * TAU });
   }
   // 3) 도로 옆에 줄지어 (공사장 고깔·소방서 소화전·눈 마을 눈더미)
-  const edgeKind = place === 'build' ? 'cone' : place === 'fire' ? 'post' : 'snowpile';
+  const edgeKind = set.edge || (place === 'build' ? 'cone' : place === 'fire' ? 'post' : 'snowpile');
   const edge = [];
   slots.forEach((s, i) => {
     if (i % 2) return;
@@ -225,7 +229,7 @@ export function drawDecor(place, g, decor, edge, R) {
     });
   }
   decor.forEach(d => {
-    const f = DRAW[d.kind];
+    const f = DRAW6[d.kind] || DRAW[d.kind];
     if (f) f(g, d.x, d.y, d.r, d.rot, R);
   });
 }

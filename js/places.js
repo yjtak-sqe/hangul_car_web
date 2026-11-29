@@ -1,12 +1,14 @@
 // 장소 테마: 도시 · 소방서 · 공사장 · 눈 마을
 // 시간대(낮/저녁/밤)와 따로 고른다. 장소는 배경 풍경·땅·주차장 광장·지나가는 차·완성 연출을 바꾼다.
 import { bake, rng } from './art.js';
+import { PLACES6, SKY6, GROUND6, PLAZA6 } from './themes6.js';
 
 export const PLACES = [
   { id: 'city', name: '도시', icon: '🏙️', bundle: null, trail: 0xffd23f },
   { id: 'fire', name: '소방서', icon: '🚒', bundle: 'rescue', trail: 0xff3b30 },
   { id: 'build', name: '공사장', icon: '🚧', bundle: 'build', trail: 0xffb020 },
   { id: 'snow', name: '눈 마을', icon: '⛄', bundle: 'winter', trail: 0xe8f6ff },
+  ...PLACES6,
 ];
 export const placeOf = id => PLACES.find(p => p.id === id) || PLACES[0];
 
@@ -45,7 +47,8 @@ export function placeSkyline(placeId, ti, layer) {
   const lights = [];   // 밤/저녁에 덧칠 뒤에 켤 불빛 [x,y,w,h]
   const tex = bake(W, H, (g) => {
     const R = rng(layer * 31 + 11 + placeId.length * 7);
-    if (placeId === 'fire') drawFire(g, W, H, layer, R, lights);
+    if (SKY6[placeId]) SKY6[placeId](g, W, H, layer, R, lights);
+    else if (placeId === 'fire') drawFire(g, W, H, layer, R, lights);
     else if (placeId === 'build') drawBuild(g, W, H, layer, R, lights);
     else drawSnow(g, W, H, layer, R, lights);
     shadeAll(g, W, H, ti);
@@ -264,6 +267,7 @@ const GROUND = {
   fire: ['#c4c8ce', '#a9aeb6', '#8a9099'],
   build: ['#c99a5b', '#a8763d', '#7d5528'],
   snow: ['#f4f8ff', '#dce7f5', '#bccde4'],
+  ...GROUND6,
 };
 const _ground = {};
 export function placeGround(placeId, ti) {
@@ -276,7 +280,7 @@ export function placeGround(placeId, ti) {
     g.fillStyle = gr; g.fillRect(0, 0, 8, 512);
     for (let y = 30, i = 0; y < 512; i++) {
       const hh = 14 + i * 5;
-      g.fillStyle = placeId === 'build' ? (i % 2 ? 'rgba(60,30,0,0.08)' : 'rgba(255,230,180,0.06)')
+      g.fillStyle = GROUND6[placeId] ? (i % 2 ? 'rgba(0,0,0,0.05)' : 'rgba(255,255,255,0.06)') : placeId === 'build' ? (i % 2 ? 'rgba(60,30,0,0.08)' : 'rgba(255,230,180,0.06)')
         : placeId === 'fire' ? (i % 2 ? 'rgba(0,0,0,0.05)' : 'rgba(255,255,255,0.05)')
           : (i % 2 ? 'rgba(120,150,200,0.06)' : 'rgba(255,255,255,0.2)');
       g.fillRect(0, y, 8, hh);
@@ -293,7 +297,8 @@ export function placeGround(placeId, ti) {
 const PLAZA = {
   fire: { fill: ['#d3d7dd', '#b6bcc4'], edge: '#c9392f', edge2: '#ffffff' },
   build: { fill: ['#c8995a', '#a8763d'], edge: '#ff8a1f', edge2: '#ffffff' },
-  snow: { fill: ['#f7faff', '#dfe9f6'], edge: '#ffffff', edge2: '#cfdcee' },
+  snow: { fill: ['#f7faff', '#dfe9f6'], edge: '#ffffff', edge2: '#cfdcee', border: 'snow' },
+  ...PLAZA6,
 };
 export function plazaStyle(placeId) { return PLAZA[placeId] || null; }
 

@@ -10,6 +10,7 @@ const rand = (a, b) => a + Math.random() * (b - a);
 
 class Layer {
   constructor(theme, w, h) {
+    if (placeOf(state.place).night) theme = 2;      // 우주 기지는 늘 밤하늘
     this.theme = theme;
     this.t = THEMES[theme];
     this.place = placeOf(state.place);

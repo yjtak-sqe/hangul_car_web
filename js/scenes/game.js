@@ -25,7 +25,7 @@ const angDiff = (a, b) => ((b - a + 540) % 360) - 180;
 
 export class GameScene extends Scene {
   enter() {
-    this.theme = THEMES[state.theme];
+    this.theme = THEMES[placeOf(state.place).night ? 2 : state.theme];
     this.night = this.theme.id === 'night';
     this.ch = this.params.ch;
     this.wordMode = !!this.params.wordMode;
@@ -883,8 +883,9 @@ export class GameScene extends Scene {
     };
     engine.start('car'); engine.setSpeed(0.5);
     const place = placeOf(state.place);
-    horn(place.id === 'fire' ? 'siren' : 'car');
-    if (place.id === 'fire') list.forEach(c => !c.car.destroyed && c.car.setLights(true));
+    const siren = place.id === 'fire' || place.id === 'police';
+    horn(siren ? 'siren' : (place.id === 'harbor' || place.id === 'dino') ? 'big' : 'car');
+    if (siren) list.forEach(c => !c.car.destroyed && c.car.setLights(true));
     let time = 0, done = false;
     const end = roads.length * gap + 2.2;
     return new Promise(res => {
@@ -908,15 +909,18 @@ export class GameScene extends Scene {
           prog.set(c.ri, Math.max(prog.get(c.ri), Math.min(s, L)));
           // 장소별 효과: 소방서=경광등과 물방울, 공사장=흙먼지, 눈 마을=눈보라
           const hx = c.car.x + this.field.x, hy = c.car.y;
-          if (place.id === 'fire') {
-            c.car.tickSiren(time * 1000);
+          const fx = place.id;
+          if (siren) c.car.tickSiren(time * 1000);
+          if (fx === 'fire' || fx === 'harbor') {
             if (Math.random() < dt * 14) this.particles.emit(TEX.dot, hx, hy, {
               vx: (Math.random() - 0.5) * 160, vy: -120 - Math.random() * 120, ay: 520, life: 0.6,
-              scale: 0.35 + Math.random() * 0.25, scaleTo: 0.15, tint: 0x8fd3ff, alpha: 0.9, fade: 0.5 });
-          } else if (place.id === 'build') {
-            if (Math.random() < dt * 10) this.smoke.puff(hx - q.dx * 0.2, hy - q.dy * 0.2, -q.dx, -q.dy, { tint: 0xc49a6a, size: 0.5, alpha: 0.55, life: 0.9 });
-          } else if (place.id === 'snow') {
-            if (Math.random() < dt * 12) this.smoke.puff(hx, hy, (Math.random() - 0.5) * 60, (Math.random() - 0.5) * 60, { tint: 0xffffff, size: 0.38, alpha: 0.8, life: 0.7 });
+              scale: 0.35 + Math.random() * 0.25, scaleTo: 0.15, tint: fx === 'fire' ? 0x8fd3ff : 0x5fd8e8, alpha: 0.9, fade: 0.5 });
+          } else if (fx === 'build' || fx === 'dino') {
+            if (Math.random() < dt * 10) this.smoke.puff(hx - q.dx * 0.2, hy - q.dy * 0.2, -q.dx, -q.dy, { tint: fx === 'dino' ? 0x9a7a4a : 0xc49a6a, size: 0.5, alpha: 0.55, life: 0.9 });
+          } else if (fx === 'snow' || fx === 'beach') {
+            if (Math.random() < dt * 12) this.smoke.puff(hx, hy, (Math.random() - 0.5) * 60, (Math.random() - 0.5) * 60, { tint: fx === 'beach' ? 0xf0d69a : 0xffffff, size: 0.38, alpha: 0.8, life: 0.7 });
+          } else if (fx === 'airport' || fx === 'space' || fx === 'police') {
+            if (Math.random() < dt * 8) this.particles.burst(hx, hy, { n: 3, speed: 70, size: 0.28, colors: fx === 'space' ? [0xc39bff, 0x7fd0ff, 0xffffff] : fx === 'police' ? [0xff3b30, 0x4d8bff] : [0x7fd3ff, 0xffffff] });
           }
           if (s > L) c.car.alpha = Math.max(0, 1 - (s - L) / 160);
         }

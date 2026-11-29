@@ -127,11 +127,15 @@ export function bakeParkingLot(lay, theme, pad, roadW, placeId = 'city') {
         const gr = g.createRadialGradient(x - 3, y - 3, 1, x, y, r);
         gr.addColorStop(0, night ? '#3f7a35' : '#6cc04a'); gr.addColorStop(1, night ? '#16361a' : '#2f6b28');
         g.fillStyle = gr; g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
-      } else if (placeId === 'snow') {
+      } else if (ps.border && ps.border !== 'seg') {
+        // 둥근 덩어리 테두리: 눈 둔덕 / 파도 / 큰 잎 / 바위
         const r = 11 + R() * 6;
+        const pair = { snow: ['#ffffff', '#c3d3ea'], wave: [k % 3 ? '#8fd6f5' : '#ffffff', '#3e9dd6'], leaf: ['#5cb84a', '#24561f'], rock: ['#b9bcc6', '#5d6270'] }[ps.border];
         const gr = g.createRadialGradient(x - 3, y - 4, 1, x, y, r);
-        gr.addColorStop(0, tod('#ffffff', ti)); gr.addColorStop(1, tod('#c3d3ea', ti));
-        g.fillStyle = gr; g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
+        gr.addColorStop(0, tod(pair[0], ti)); gr.addColorStop(1, tod(pair[1], ti));
+        g.fillStyle = gr; g.beginPath();
+        if (ps.border === 'leaf') g.ellipse(x, y, r * 1.3, r * 0.7, (s / 40) % 3, 0, Math.PI * 2); else g.arc(x, y, r, 0, Math.PI * 2);
+        g.fill();
       } else {
         const seg = Math.floor(s / 27) % 2;
         g.fillStyle = tod(seg ? ps.edge2 : ps.edge, ti);
