@@ -7,6 +7,7 @@ import { CHAR_GROUPS, LANGS } from '../data.js';
 import { buildLayout, GLYPH_S, roadPoint, roadLength } from '../strokes.js';
 import { bakeParkingLot } from '../lot.js';
 import { placeOf } from '../places.js';
+import { care, withName, timeOver, checkWarn, showRest, restShown } from '../parent.js';
 import { Ease } from '../tween.js';
 import { Button, BTN, label, speakerIcon, checkIcon, glowSprite, musicIcon } from '../ui.js';
 import { CarView, Particles } from '../fx.js';
@@ -55,6 +56,7 @@ export class GameScene extends Scene {
     this._makeUI();
     this._input();
     this.tick(t => this._update(t.deltaMS / 1000));
+    this.tick(() => checkWarn());
     this.time = 0;
     playBgm(this.ch);
 
@@ -1048,5 +1050,11 @@ export class GameScene extends Scene {
         go(GameScene, { ch: list[(i + 1) % list.length] });
       }, 190);
     }
+    // 이름 불러 칭찬 / 놀이 시간이 끝났으면 쉬는 화면으로
+    this.wait(2600).then(() => {
+      if (this.dead) return;
+      if (timeOver()) { if (!restShown()) showRest(() => this.world.goto(MenuScene)); return; }
+      if (care.name && Math.random() < 0.7) speak(withName(['정말 멋지다!', '최고야!', '잘했어! 대단해!'][Math.floor(Math.random() * 3)]));
+    });
   }
 }

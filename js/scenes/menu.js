@@ -1,6 +1,6 @@
 import { Container, Sprite, Rectangle, Graphics } from 'pixi.js';
 import { Scene } from './scene.js';
-import { DW, state, save } from '../config.js';
+import { DW, DH as DH_, state, save } from '../config.js';
 import { THEMES, bakePanel } from '../art.js';
 import { randomVehicle } from '../vehicles.js';
 import { CHAR_GROUPS, getCharDef, LANGS } from '../data.js';
@@ -10,6 +10,7 @@ import { Button, BTN, label, sunIcon, sunsetIcon, moonIcon, fullscreenIcon, glow
 import { CarView } from '../fx.js';
 import { sfx, unlockAudio, speak } from '../audio.js';
 import { PLACES, placeOf } from '../places.js';
+import { parentGate, parentPanel, greetOnce, timeOver, showRest, restShown, checkWarn } from '../parent.js';
 import { GameScene } from './game.js';
 
 const L = () => LANGS[state.lang] || LANGS.ko;
@@ -24,6 +25,7 @@ export class MenuScene extends Scene {
     this._title(theme);
     this._themeButtons();
     this._fullscreenButton();
+    this._parentButton();
     this._langToggle();
     this._garageButton();
     this._placeButton();
@@ -170,6 +172,37 @@ export class MenuScene extends Scene {
       c.addChild(hit);
     });
     this.view.addChild(c);
+  }
+
+  // ── 부모님 버튼: 길게 눌러야 열림 (아이가 실수로 열지 않게) ──
+  _parentButton() {
+    const c = new Container();
+    c.position.set(46, DH_ - 40);
+    const ring = new Graphics();
+    const bg = new Graphics().circle(0, 0, 26).fill({ color: 0x0a1432, alpha: 0.6 }).circle(0, 0, 26).stroke({ width: 2, color: 0xffffff, alpha: 0.35 });
+    const t = label('👪', 26, 0xffffff, { shadow: false });
+    c.addChild(bg, ring, t);
+    c.eventMode = 'static'; c.cursor = 'pointer';
+    c.hitArea = new Rectangle(-34, -34, 68, 68);
+    let start = 0, timer = null;
+    const draw = k => { ring.clear(); if (k > 0) ring.arc(0, 0, 30, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * k).stroke({ width: 5, color: 0xffd23f }); };
+    const cancel = () => { start = 0; draw(0); if (timer) { this.world.app.ticker.remove(timer); timer = null; } };
+    c.on('pointerdown', e => {
+      e.stopPropagation();
+      start = performance.now();
+      timer = () => {
+        const k = Math.min(1, (performance.now() - start) / 1200);
+        draw(k);
+        if (k >= 1) { cancel(); parentGate(() => parentPanel(() => this.world.goto(MenuScene, {}, { fade: false }))); }
+      };
+      this.world.app.ticker.add(timer);
+    });
+    c.on('pointerup', cancel); c.on('pointerupoutside', cancel); c.on('pointerout', cancel);
+    this.view.addChild(c);
+    this.onDestroy = ((old) => () => { cancel(); old.call(this); })(this.onDestroy);
+    // 첫 터치에 아이 이름으로 인사, 놀이 시간 확인
+    this.listen('pointerdown', () => greetOnce());
+    this.tick(() => { checkWarn(); if (timeOver() && !restShown()) showRest(() => {}); });
   }
 
   // ── 장소 고르기 (도시·소방서·공사장·눈 마을) ──
