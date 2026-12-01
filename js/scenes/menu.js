@@ -174,13 +174,13 @@ export class MenuScene extends Scene {
     this.view.addChild(c);
   }
 
-  // ── 부모님 버튼: 길게 눌러야 열림 (아이가 실수로 열지 않게) ──
+  // ── 설정 버튼(부모님용): 길게 눌러야 열림 (아이가 실수로 열지 않게) ──
   _parentButton() {
     const c = new Container();
     c.position.set(46, DH_ - 40);
     const ring = new Graphics();
     const bg = new Graphics().circle(0, 0, 26).fill({ color: 0x0a1432, alpha: 0.6 }).circle(0, 0, 26).stroke({ width: 2, color: 0xffffff, alpha: 0.35 });
-    const t = label('👪', 26, 0xffffff, { shadow: false });
+    const t = label('⚙️', 26, 0xffffff, { shadow: false });
     c.addChild(bg, ring, t);
     c.eventMode = 'static'; c.cursor = 'pointer';
     c.hitArea = new Rectangle(-34, -34, 68, 68);

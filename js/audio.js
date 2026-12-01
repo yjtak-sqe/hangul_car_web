@@ -1,6 +1,7 @@
 // 배경음악 · 음성(TTS) · 효과음
 import { JAMO_SAY } from './data.js';
 import { Tune } from './music.js';
+import { soundOn, getSetting, setSetting, onSetting } from './settings.js';
 
 // ── 배경음악 ────────────────────────────────────────────────
 // 1) music/ 폴더에 그 글자 노래 파일이 있으면 그 노래를 재생
@@ -18,15 +19,21 @@ function songFiles(ch) {
 
 let bgmAudio = null;
 let tune = null, tuneGain = null;
-let musicOn = (() => { try { return localStorage.getItem('hangulCar.music') !== '0'; } catch { return true; } })();
 let lastCh = null;
 
-export function isMusicOn() { return musicOn; }
+// 소리 설정(settings.js)을 따른다
+export function isMusicOn() { return soundOn('sound.bgm'); }
 export function setMusic(on) {
-  musicOn = on;
-  try { localStorage.setItem('hangulCar.music', on ? '1' : '0'); } catch { /* 무시 */ }
-  if (on) { if (lastCh) playBgm(lastCh); } else stopBgm(true);
+  setSetting('sound.bgm', on);
+  if (on && getSetting('sound.all') === false) setSetting('sound.all', true);
 }
+onSetting((key) => {
+  if (!key.startsWith('sound.')) return;
+  if (key === 'sound.bgm' || key === 'sound.all') { if (isMusicOn()) { if (lastCh && !bgmAudio && !tune) playBgm(lastCh); } else stopBgm(true); }
+  if (!soundOn('sound.engine')) engine.stop(true);
+  if (getSetting('sound.all') === false) stopVoice();
+});
+const voiceOn = k => k === 'force' || soundOn('sound.' + k);
 
 function startTune(ch) {
   unlockAudio();
@@ -42,7 +49,7 @@ function startTune(ch) {
 export function playBgm(ch) {
   stopBgm(true);
   lastCh = ch;
-  if (!musicOn) return;
+  if (!isMusicOn()) return;
   const files = songFiles(ch);
   if (!files.length) { startTune(ch); return; }
   const a = new Audio(files[Math.floor(Math.random() * files.length)]);
@@ -71,7 +78,7 @@ export function stopBgm(keepCh = false) {
 // 화면을 벗어나면 음악 멈춤 (휴대폰에서 다른 앱으로 갔을 때)
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) { if (bgmAudio) bgmAudio.pause(); if (ctx && ctx.state === 'running') ctx.suspend(); }
-  else { if (bgmAudio && musicOn) bgmAudio.play().catch(() => {}); if (ctx && ctx.state === 'suspended') ctx.resume(); }
+  else { if (bgmAudio && isMusicOn()) bgmAudio.play().catch(() => {}); if (ctx && ctx.state === 'suspended') ctx.resume(); }
 });
 
 // ── 음성 (MeloTTS 서버 → 실패하면 브라우저 내장 음성) ─────────
@@ -228,8 +235,17 @@ async function speakList(list) {
   browserSpeak(list.map(t => JAMO_SAY[t] || t).join(' '));
 }
 
-export async function speak(rawText) {
-  if (Array.isArray(rawText)) return speakList(rawText);
+/**
+ * 말하기. kind: 'letter'(글자) · 'guide'(칭찬·안내) · 'carName'(자동차 이름) — 설정에서 끈 종류는 말하지 않음.
+ * 여러 말: speak([[글자, 'letter'], '완성! 잘했어요!'])  (그냥 문자열이면 kind를 따름)
+ */
+export async function speak(rawText, kind = 'guide') {
+  if (Array.isArray(rawText)) {
+    const list = rawText.map(x => (Array.isArray(x) ? x : [x, kind])).filter(([, k]) => voiceOn(k)).map(([t]) => t);
+    if (!list.length) return;
+    return list.length === 1 ? speak(list[0], 'force') : speakList(list);
+  }
+  if (!voiceOn(kind)) return;
   const raw = String(rawText).trim();
   // 'SUV' 처럼 영어 글자로 된 한국어 이름은 한국어 음성 파일을 먼저 쓴다
   await voiceReady;
@@ -318,6 +334,8 @@ export const sfx = {
     tone(1568, { at: 0.6, dur: 0.6, type: 'sine', vol: 0.5 });
   },
 };
+// 효과음 설정을 끄면 모든 효과음이 조용해짐
+for (const k of Object.keys(sfx)) { const f = sfx[k]; sfx[k] = (...a) => { if (soundOn('sound.sfx')) f.apply(sfx, a); }; }
 
 // ── 자동차 엔진 소리 (집어서 옮기는 동안) ─────────────────────
 // 톱니파 두 개 + 털털거리는 떨림 + 낮은 통과 필터. 빨리 움직일수록 회전수가 올라간다.
@@ -340,7 +358,7 @@ function noiseBuf() {
 }
 export const engine = {
   start(kind = 'car') {
-    if (!ctx) return;
+    if (!ctx || !soundOn('sound.engine')) return;
     this.stop(true);
     const P = ENGINE[kind] || ENGINE.car, t = ctx.currentTime;
     const out = ctx.createGain(); out.gain.setValueAtTime(0.0001, t); out.gain.exponentialRampToValueAtTime(P.vol, t + 0.12);
@@ -392,7 +410,7 @@ export const engine = {
 // ── 경적·사이렌 ───────────────────────────────────────────────
 /** kind: car(빵빵) · big(뿌우-) · small(삑삑) · siren(삐뽀) */
 export function horn(kind = 'car') {
-  if (!ctx) return;
+  if (!ctx || !soundOn('sound.horn')) return;
   const t0 = ctx.currentTime;
   if (kind === 'siren') {
     const o = ctx.createOscillator(), g = ctx.createGain();
@@ -430,8 +448,9 @@ function waitIdle() {
 }
 let sayChain = Promise.resolve();
 /** 지금 하는 말이 끝난 뒤에 이어서 말하기 (여러 번 불러도 순서대로) */
-export function sayAfter(text) {
-  sayChain = sayChain.then(waitIdle).then(() => speak(text)).then(waitIdle).catch(() => {});
+export function sayAfter(text, kind = 'guide') {
+  if (!voiceOn(kind)) return sayChain;
+  sayChain = sayChain.then(waitIdle).then(() => speak(text, kind)).then(waitIdle).catch(() => {});
   return sayChain;
 }
 
@@ -439,8 +458,8 @@ export function sayAfter(text) {
 export function afterSpeech() { return sayChain.then(waitIdle); }
 
 /** 말을 다 한 뒤에 fn 실행 (그사이 다른 말을 시작하면 실행하지 않음) */
-export async function speakThen(text, fn) {
-  await speak(text);
+export async function speakThen(text, fn, kind = 'guide') {
+  await speak(text, kind);
   const tok = voiceToken;
   await new Promise(r => setTimeout(r, Math.max(0, speechEndsAt - performance.now()) + 60));
   if (tok === voiceToken) fn();

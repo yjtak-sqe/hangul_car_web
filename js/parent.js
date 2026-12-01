@@ -1,7 +1,8 @@
 // 부모 공간: 부모 확인(문제 풀기) → 설정 (아이 이름 · 놀이 시간 · 음악)
 // 모든 정보는 이 기기 브라우저 안(localStorage)에만 저장한다. 서버로 보내지 않는다.
 import { save } from './config.js';
-import { speak, sayAfter, unlockAudio, isMusicOn, setMusic } from './audio.js';
+import { speak, sayAfter, unlockAudio, sfx } from './audio.js';
+import { defineSection, sections, getSetting, setSetting } from './settings.js';
 
 const load = (k, d) => { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch { return d; } };
 
@@ -61,6 +62,18 @@ const CSS = `
 .pc-btn.close{background:#f07a1a;color:#fff}
 .pc-input{font-family:inherit;font-size:22px;padding:10px 14px;border-radius:14px;border:2px solid #c9d3ec;width:200px}
 .pc-note{font-size:15px;color:#7a84a6}
+.pc-sec{margin:18px 0 6px;padding-top:14px;border-top:2px solid #eef1f8}
+.pc-sec h3{margin:0 0 4px;font-size:24px;font-weight:400}
+.pc-tg{display:flex;align-items:center;gap:14px;padding:10px 4px;border-bottom:1px solid #f0f2f8}
+.pc-tg.child{padding-left:18px}
+.pc-tg.dim{opacity:.45}
+.pc-tg .tx{flex:1}
+.pc-tg .tx b{display:block;font-weight:400;font-size:20px}
+.pc-tg .tx span{font-size:14px;color:#7a84a6}
+.pc-sw{position:relative;width:64px;height:36px;border-radius:18px;background:#c9d0e0;border:0;cursor:pointer;transition:background .2s;flex:none}
+.pc-sw::after{content:'';position:absolute;top:4px;left:4px;width:28px;height:28px;border-radius:50%;background:#fff;box-shadow:0 2px 4px rgba(0,0,0,.25);transition:left .2s}
+.pc-sw.on{background:#2e9e46}
+.pc-sw.on::after{left:32px}
 .pc-rest{position:fixed;inset:0;z-index:40;display:flex;flex-direction:column;align-items:center;justify-content:center;background:radial-gradient(circle at 50% 35%,#24346e,#070b22);color:#fff;font-family:"Jua",sans-serif;text-align:center}
 .pc-rest .moon{font-size:110px;animation:pcbob 3s ease-in-out infinite}
 .pc-rest h1{font-size:44px;font-weight:400;margin:10px 0}
@@ -104,69 +117,98 @@ export function parentGate(onPass) {
   document.body.appendChild(wrap);
 }
 
-/** 부모님 설정 화면 */
+// ── 아이 돌봄 구역 (통합 설정에 붙음) ─────────────────────────
+defineSection({
+  id: 'care', title: '아이 돌봄', icon: '👪', order: 20,
+  items: [{
+    type: 'custom', render(box) {
+      // 아이 이름
+      const r1 = el('div', 'pc-row');
+      r1.appendChild(el('label', null, '아이 이름'));
+      const nameRow = el('div', 'pc-btns');
+      const input = el('input', 'pc-input'); input.maxLength = 8; input.placeholder = '예: 민준'; input.value = care.name;
+      const saveBtn = el('button', 'pc-btn go', '저장하고 들어 보기');
+      saveBtn.onclick = () => {
+        care.name = input.value.trim().replace(/[^가-힣a-zA-Z ]/g, '').slice(0, 8);
+        input.value = care.name;
+        save('hangulCar.childName', care.name);
+        unlockAudio();
+        speak(care.name ? `${callName()}, 반가워! 이제부터 글자 놀이를 해 보자!` : '이름을 지웠어요.', 'force');
+      };
+      nameRow.append(input, saveBtn);
+      r1.appendChild(nameRow);
+      r1.appendChild(el('div', 'pc-note', '이름을 넣으면 인사·칭찬·놀이 시간 안내를 이름을 불러 주며 해요. 지우면 이름 없이 안내해요.'));
+      box.appendChild(r1);
+      // 놀이 시간
+      const r2 = el('div', 'pc-row');
+      r2.appendChild(el('label', null, '놀이 시간 (지금부터)'));
+      const tRow = el('div', 'pc-btns');
+      const status = el('div', 'pc-note');
+      const showStatus = () => {
+        const left = timeLeft();
+        status.textContent = !care.playUntil ? '지금은 시간 제한이 없어요.'
+          : left > 0 ? `남은 시간: ${Math.ceil(left / 60000)}분. 시간이 되면 하던 글자까지 마치고 쉬는 화면으로 바뀌어요.`
+            : '놀이 시간이 끝났어요. 다시 시간을 정하거나 제한 없음을 눌러 주세요.';
+      };
+      const opts = [[0, '제한 없음'], [10, '10분'], [15, '15분'], [20, '20분'], [30, '30분']];
+      const btns = opts.map(([m, t]) => {
+        const bt = el('button', 'pc-btn', t);
+        bt.onclick = () => { setPlay(m); btns.forEach(x => x.classList.remove('on')); bt.classList.add('on'); showStatus(); };
+        tRow.appendChild(bt);
+        return bt;
+      });
+      if (!care.playUntil || timeOver()) btns[0].classList.add('on');
+      r2.append(tRow, status);
+      showStatus();
+      box.appendChild(r2);
+    },
+  }],
+});
+
+/** 켜기/끄기 줄 하나 */
+function toggleRow(it, refreshAll) {
+  const row = el('div', 'pc-tg' + (it.parent ? ' child' : ''));
+  const tx = el('div', 'tx');
+  tx.appendChild(el('b', null, it.label));
+  if (it.desc) tx.appendChild(el('span', null, it.desc));
+  const sw = el('button', 'pc-sw');
+  sw.setAttribute('role', 'switch');
+  const paint = () => {
+    const v = getSetting(it.key) !== false;
+    sw.classList.toggle('on', v); sw.setAttribute('aria-checked', String(v));
+    row.classList.toggle('dim', !!it.parent && getSetting(it.parent) === false);
+  };
+  sw.onclick = () => {
+    setSetting(it.key, !(getSetting(it.key) !== false));
+    unlockAudio(); sfx.click();
+    refreshAll();
+  };
+  row.append(tx, sw);
+  row._paint = paint;
+  paint();
+  return row;
+}
+
+/** 통합 설정 화면 (구역마다 차례로 그림) */
 export function parentPanel(onClose = () => {}) {
   style();
   const wrap = el('div', 'pc-wrap');
   const box = el('div', 'pc-box');
-  box.appendChild(el('h2', null, '👪 부모님 설정'));
+  box.appendChild(el('h2', null, '⚙️ 설정'));
   box.appendChild(el('p', null, '이 설정은 이 기기에만 저장돼요.'));
-
-  // 아이 이름
-  const r1 = el('div', 'pc-row');
-  r1.appendChild(el('label', null, '아이 이름'));
-  const nameRow = el('div', 'pc-btns');
-  const input = el('input', 'pc-input'); input.maxLength = 8; input.placeholder = '예: 민준'; input.value = care.name;
-  const saveBtn = el('button', 'pc-btn go', '저장하고 들어 보기');
-  saveBtn.onclick = () => {
-    care.name = input.value.trim().replace(/[^가-힣a-zA-Z ]/g, '').slice(0, 8);
-    input.value = care.name;
-    save('hangulCar.childName', care.name);
-    unlockAudio();
-    speak(care.name ? `${callName()}, 반가워! 이제부터 글자 놀이를 해 보자!` : '이름을 지웠어요.');
-  };
-  nameRow.append(input, saveBtn);
-  r1.appendChild(nameRow);
-  r1.appendChild(el('div', 'pc-note', '이름을 넣으면 인사·칭찬·놀이 시간 안내를 이름을 불러 주며 해요. 지우면 이름 없이 안내해요.'));
-  box.appendChild(r1);
-
-  // 놀이 시간
-  const r2 = el('div', 'pc-row');
-  r2.appendChild(el('label', null, '놀이 시간 (지금부터)'));
-  const tRow = el('div', 'pc-btns');
-  const status = el('div', 'pc-note');
-  const showStatus = () => {
-    const left = timeLeft();
-    status.textContent = !care.playUntil ? '지금은 시간 제한이 없어요.'
-      : left > 0 ? `남은 시간: ${Math.ceil(left / 60000)}분. 시간이 되면 하던 글자까지 마치고 쉬는 화면으로 바뀌어요.`
-        : '놀이 시간이 끝났어요. 다시 시간을 정하거나 끄기를 눌러 주세요.';
-  };
-  const opts = [[0, '제한 없음'], [10, '10분'], [15, '15분'], [20, '20분'], [30, '30분']];
-  const btns = opts.map(([m, t]) => {
-    const bt = el('button', 'pc-btn', t);
-    bt.onclick = () => { setPlay(m); btns.forEach(x => x.classList.remove('on')); bt.classList.add('on'); showStatus(); };
-    tRow.appendChild(bt);
-    return bt;
-  });
-  if (!care.playUntil || timeOver()) btns[0].classList.add('on');
-  r2.append(tRow, status);
-  showStatus();
-  box.appendChild(r2);
-
-  // 음악
-  const r3 = el('div', 'pc-row');
-  r3.appendChild(el('label', null, '배경 음악'));
-  const mRow = el('div', 'pc-btns');
-  const on = el('button', 'pc-btn', '켜기'), off = el('button', 'pc-btn', '끄기');
-  const paint = () => { on.classList.toggle('on', isMusicOn()); off.classList.toggle('on', !isMusicOn()); };
-  on.onclick = () => { setMusic(true); paint(); }; off.onclick = () => { setMusic(false); paint(); };
-  paint();
-  mRow.append(on, off);
-  r3.appendChild(mRow);
-  box.appendChild(r3);
-
+  const rows = [];
+  const refreshAll = () => rows.forEach(r => r._paint());
+  for (const sec of sections()) {
+    const sc = el('div', 'pc-sec');
+    sc.appendChild(el('h3', null, `${sec.icon || ''} ${sec.title}`));
+    for (const it of sec.items || []) {
+      if (it.type === 'toggle') { const r = toggleRow(it, refreshAll); rows.push(r); sc.appendChild(r); }
+      else if (it.type === 'custom') it.render(sc);
+    }
+    box.appendChild(sc);
+  }
   const close = el('button', 'pc-btn close', '닫고 아이에게 건네주기');
-  close.style.marginTop = '8px';
+  close.style.marginTop = '16px';
   close.onclick = () => { wrap.remove(); onClose(); };
   box.appendChild(close);
   wrap.appendChild(box);

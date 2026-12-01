@@ -127,7 +127,7 @@ export class GameScene extends Scene {
     c.addChild(t);
     const btn = new Button(this.world.tweens, {
       w: 70, h: 70, colors: BTN.orange, icon: speakerIcon(32), onTap: () => {
-        speak(this.ch);
+        speak(this.ch, 'letter');
         this.tw(t.scale, { x: 1.25, y: 1.25 }, { duration: 160, yoyo: true, ease: Ease.outCubic });
       },
     });
@@ -631,7 +631,7 @@ export class GameScene extends Scene {
     const info = vehicleInfo(car.type);
     this._nameTag(info.name, car.rare);
     // '빨간 세단' 처럼 색깔과 이름을 말한 뒤 빵빵 (긴급차는 삐뽀삐뽀)
-    speakThen(info.name, () => { if (!this.dead) horn(hornKind(car.type)); });
+    speakThen(info.name, () => { if (!this.dead) horn(hornKind(car.type)); }, 'carName');
     this.held.kind = engineKind(car.type);
     this.held.smokeT = 0;
     engine.start(this.held.kind);     // 옮기는 동안 부릉부릉
@@ -1022,9 +1022,9 @@ export class GameScene extends Scene {
       addText('단어 완성!', 40, 0x5a3a00, -ph / 2 + 70);
       bigLetter(w, w.length <= 3 ? 130 : 96);
       addText('단어를 모두 주차했어요!', 28, 0x1f63d6, 68);
-      if (care.name) { sayAfter(w); sayAfter(`${callName()}, 단어를 모두 주차했어! 최고야!`); }
-      else speak([w, '단어를 모두 주차했어요!']);
-      btn('🔊 단어 읽기', BTN.teal, -210, 150, () => speak(w), 190);
+      if (care.name) { sayAfter(w, 'letter'); sayAfter(`${callName()}, 단어를 모두 주차했어! 최고야!`); }
+      else speak([[w, 'letter'], '단어를 모두 주차했어요!']);
+      btn('🔊 단어 읽기', BTN.teal, -210, 150, () => speak(w, 'letter'), 190);
       btn('🔄 다시 하기', BTN.green, 0, 150, () => { state.wordIdx = 0; go(GameScene, { ch: word[0], wordMode: true }); }, 190);
       btn('메뉴로 ▶', BTN.blue, 210, 150, () => { state.tab = LANGS[state.lang].tabs[0]; go(MenuScene); }, 190);
     } else if (isWord) {
@@ -1032,9 +1032,9 @@ export class GameScene extends Scene {
       bigLetter(this.ch, 150);
       const next = word[state.wordIdx + 1];
       addText(`다음 글자: ${next}`, 30, 0x1f63d6, 68);
-      speak([this.ch, ['좋아', '최고', '잘했어요'][Math.floor(Math.random() * 3)]]);
+      speak([[this.ch, 'letter'], ['좋아', '최고', '잘했어요'][Math.floor(Math.random() * 3)]]);
       let advanced = false;
-      btn('🔊 다시 읽기', BTN.teal, -120, 150, () => speak(this.ch));
+      btn('🔊 다시 읽기', BTN.teal, -120, 150, () => speak(this.ch, 'letter'));
       btn('다음 글자 ▶', BTN.blue, 120, 150, () => {
         if (advanced) return; advanced = true;
         state.wordIdx++;
@@ -1045,9 +1045,9 @@ export class GameScene extends Scene {
       bigLetter(this.ch, 150);
       addText('브라보! 정말 잘했어요!', 28, 0x1f63d6, 68);
       // 순서 고정: 글자 → 칭찬 한 마디 (이름이 있으면 이름 불러 칭찬)
-      if (care.name) { sayAfter(this.ch); sayAfter(`${callName()}, 완성! 정말 잘했어!`); }
-      else speak([this.ch, '완성! 잘했어요!']);
-      btn('🔊 다시 읽기', BTN.teal, -210, 150, () => speak(this.ch), 190);
+      if (care.name) { sayAfter(this.ch, 'letter'); sayAfter(`${callName()}, 완성! 정말 잘했어!`); }
+      else speak([[this.ch, 'letter'], '완성! 잘했어요!']);
+      btn('🔊 다시 읽기', BTN.teal, -210, 150, () => speak(this.ch, 'letter'), 190);
       btn('🔄 다시 하기', BTN.green, 0, 150, () => go(GameScene, { ch: this.ch }), 190);
       btn('다음 글자 ▶', BTN.blue, 210, 150, () => {
         const list = CHAR_GROUPS[state.tab] || CHAR_GROUPS[LANGS[state.lang].tabs[0]];
