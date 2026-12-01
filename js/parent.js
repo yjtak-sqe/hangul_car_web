@@ -147,7 +147,7 @@ defineSection({
       const showStatus = () => {
         const left = timeLeft();
         status.textContent = !care.playUntil ? '지금은 시간 제한이 없어요.'
-          : left > 0 ? `남은 시간: ${Math.ceil(left / 60000)}분. 시간이 되면 하던 글자까지 마치고 쉬는 화면으로 바뀌어요.`
+          : left > 0 ? `남은 시간: ${left >= 120000 ? Math.ceil(left / 60000) + '분' : (() => { const t = Math.ceil(left / 1000), m = Math.floor(t / 60), sec = t % 60; return (m ? m + '분 ' : '') + (sec ? sec + '초' : ''); })()}. 시간이 되면 하던 글자까지 마치고 쉬는 화면으로 바뀌어요.`
             : '놀이 시간이 끝났어요. 다시 시간을 정하거나 제한 없음을 눌러 주세요.';
       };
       const opts = [[0, '제한 없음'], [10, '10분'], [15, '15분'], [20, '20분'], [30, '30분']];
@@ -158,7 +158,22 @@ defineSection({
         return bt;
       });
       if (!care.playUntil || timeOver()) btns[0].classList.add('on');
-      r2.append(tRow, status);
+      // 직접 입력 (분)
+      const cRow = el('div', 'pc-btns'); cRow.style.marginTop = '10px'; cRow.style.alignItems = 'center';
+      const min = el('input', 'pc-input'); min.type = 'number'; min.min = '1'; min.max = '180'; min.step = '1';
+      min.inputMode = 'numeric'; min.placeholder = '분'; min.style.width = '110px';
+      const go = el('button', 'pc-btn go', '분으로 시작');
+      const err = el('div', 'pc-note');
+      go.onclick = () => {
+        const m = Math.round(Number(min.value));
+        if (!(m >= 1 && m <= 180)) { err.textContent = '1분에서 180분 사이로 넣어 주세요.'; err.style.color = '#d8312a'; return; }
+        err.textContent = ''; err.style.color = '';
+        setPlay(m); btns.forEach(x => x.classList.remove('on')); showStatus();
+      };
+      min.addEventListener('keydown', e => { if (e.key === 'Enter') go.onclick(); });
+      const lb = el('span', null, '직접 입력'); lb.style.fontSize = '20px';
+      cRow.append(lb, min, go);
+      r2.append(tRow, cRow, err, status);
       showStatus();
       box.appendChild(r2);
     },
