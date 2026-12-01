@@ -7,7 +7,7 @@ import { CHAR_GROUPS, LANGS } from '../data.js';
 import { buildLayout, GLYPH_S, roadPoint, roadLength } from '../strokes.js';
 import { bakeParkingLot } from '../lot.js';
 import { placeOf } from '../places.js';
-import { care, withName, callName, timeOver, checkWarn, showRest, restShown } from '../parent.js';
+import { care, withName, callName, timeOver, timeLeft, checkWarn, showRest, restShown } from '../parent.js';
 import { Ease } from '../tween.js';
 import { Button, BTN, label, speakerIcon, checkIcon, glowSprite, musicIcon } from '../ui.js';
 import { CarView, Particles } from '../fx.js';
@@ -56,7 +56,19 @@ export class GameScene extends Scene {
     this._makeUI();
     this._input();
     this.tick(t => this._update(t.deltaMS / 1000));
-    this.tick(() => checkWarn());
+    this.tick(() => {
+      checkWarn();
+      // 놀이 시간이 끝났을 때
+      //  - 아직 한 대도 안 세웠으면 (새 글자에 막 들어왔으면) 바로 쉬는 화면
+      //  - 글자를 하는 중이면 끝까지 하게 두고, 완성하면 완성 안내 뒤에 쉬는 화면(_winPanel)
+      //  - 하다가 멈춘 채 3분이 더 지나면 그래도 쉬는 화면
+      if (!timeOver() || restShown() || this.won) return;
+      const over = -timeLeft();
+      if ((this.filled === 0 && !this.held) || over > 180000) {
+        engine.stop();
+        showRest(() => this.world.goto(MenuScene));
+      }
+    });
     this.time = 0;
     playBgm(this.ch);
 
