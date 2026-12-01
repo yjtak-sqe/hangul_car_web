@@ -10,7 +10,7 @@ import { Button, BTN, label, sunIcon, sunsetIcon, moonIcon, fullscreenIcon, glow
 import { CarView } from '../fx.js';
 import { sfx, unlockAudio, speak } from '../audio.js';
 import { PLACES, placeOf } from '../places.js';
-import { parentGate, parentPanel, greetOnce, timeOver, showRest, restShown, checkWarn } from '../parent.js';
+import { openSettings, greetOnce, timeOver, showRest, restShown, checkWarn } from '../parent.js';
 import { defineSection } from '../settings.js';
 import { GameScene } from './game.js';
 
@@ -139,11 +139,11 @@ export class MenuScene extends Scene {
   }
 
   // ── 낮/저녁/밤 ──
-  // ── ⚙️ 설정 (부모님 확인 후 열림) ──
+  // ── ⚙️ 설정 (일반 설정은 바로 열림, 부모님 설정은 그 안에서 부모님 확인 후) ──
   _themeButtons() {
     const b = new Button(this.world.tweens, {
       w: 136, h: 64, text: '⚙️ 설정', size: 26, colors: BTN.dark, border: 'rgba(255,255,255,0.55)',
-      onTap: () => parentGate(() => parentPanel(() => this.world.goto(MenuScene, {}, { fade: false }))),
+      onTap: () => openSettings(() => this.world.goto(MenuScene, {}, { fade: false })),
     });
     b.position.set(DW - 20 - 68, 50);
     this.view.addChild(b);

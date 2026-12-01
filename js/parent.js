@@ -119,7 +119,7 @@ export function parentGate(onPass) {
 
 // ── 아이 돌봄 구역 (통합 설정에 붙음) ─────────────────────────
 defineSection({
-  id: 'care', title: '아이 돌봄', icon: '👪', order: 20,
+  id: 'care', title: '아이 돌봄', icon: '👪', order: 20, scope: 'parent',
   items: [{
     type: 'custom', render(box) {
       // 아이 이름
@@ -189,16 +189,22 @@ function toggleRow(it, refreshAll) {
   return row;
 }
 
-/** 통합 설정 화면 (구역마다 차례로 그림) */
-export function parentPanel(onClose = () => {}) {
+/**
+ * 설정 화면 그리기
+ *  scope 'general' : 일반 설정 (화면·소리 등) — 누구나 바로 열 수 있음
+ *  scope 'parent'  : 부모님 설정 (아이 돌봄 등) — 부모님 확인(덧셈)을 거쳐야 열림
+ * 구역은 defineSection({ scope: 'parent' }) 처럼 표시해 두면 알맞은 화면에 들어간다 (기본은 general).
+ */
+function renderPanel(scope, onClose) {
   style();
   const wrap = el('div', 'pc-wrap');
   const box = el('div', 'pc-box');
-  box.appendChild(el('h2', null, '⚙️ 설정'));
+  box.appendChild(el('h2', null, scope === 'parent' ? '👪 부모님 설정' : '⚙️ 설정'));
   box.appendChild(el('p', null, '이 설정은 이 기기에만 저장돼요.'));
   const rows = [];
   const refreshAll = () => rows.forEach(r => r._paint());
   for (const sec of sections()) {
+    if ((sec.scope || 'general') !== scope) continue;
     const sc = el('div', 'pc-sec');
     sc.appendChild(el('h3', null, `${sec.icon || ''} ${sec.title}`));
     for (const it of sec.items || []) {
@@ -207,14 +213,24 @@ export function parentPanel(onClose = () => {}) {
     }
     box.appendChild(sc);
   }
-  const close = el('button', 'pc-btn close', '닫고 아이에게 건네주기');
-  close.style.marginTop = '16px';
+  const btns = el('div', 'pc-btns'); btns.style.marginTop = '16px';
+  if (scope === 'general') {
+    const toParent = el('button', 'pc-btn', '👪 부모님 설정 (아이 이름 · 놀이 시간)');
+    toParent.onclick = () => { wrap.remove(); openParent(onClose); };
+    btns.appendChild(toParent);
+  }
+  const close = el('button', 'pc-btn close', scope === 'parent' ? '닫고 아이에게 건네주기' : '닫기');
   close.onclick = () => { wrap.remove(); onClose(); };
-  box.appendChild(close);
+  btns.appendChild(close);
+  box.appendChild(btns);
   wrap.appendChild(box);
   ['pointerdown', 'touchstart', 'mousedown'].forEach(ev => wrap.addEventListener(ev, stop));
   document.body.appendChild(wrap);
 }
+/** 일반 설정: 바로 열림 */
+export function openSettings(onClose = () => {}) { renderPanel('general', onClose); }
+/** 부모님 설정: 부모님 확인 후 열림 */
+export function openParent(onClose = () => {}) { parentGate(() => renderPanel('parent', onClose)); }
 
 /** 놀이 시간이 끝났을 때: 쉬는 화면 (부모님만 풀 수 있음) */
 let restEl = null;
@@ -228,9 +244,9 @@ export function showRest(onUnlock = () => {}) {
   restEl.appendChild(el('p', null, '내일 또 같이 놀자!'));
   restEl.appendChild(el('div', 'cars', '🚗💤 🚌💤 🚒💤'));
   const un = el('button', 'pc-unlock', '부모님 🔒');
-  un.onclick = () => parentGate(() => parentPanel(() => {
+  un.onclick = () => openParent(() => {
     if (!timeOver()) { restEl.remove(); restEl = null; onUnlock(); }
-  }));
+  });
   restEl.appendChild(un);
   ['pointerdown', 'touchstart', 'mousedown'].forEach(ev => restEl.addEventListener(ev, stop));
   document.body.appendChild(restEl);
