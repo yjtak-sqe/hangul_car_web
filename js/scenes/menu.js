@@ -11,13 +11,42 @@ import { CarView } from '../fx.js';
 import { sfx, unlockAudio, speak } from '../audio.js';
 import { PLACES, placeOf } from '../places.js';
 import { parentGate, parentPanel, greetOnce, timeOver, showRest, restShown, checkWarn } from '../parent.js';
+import { defineSection } from '../settings.js';
 import { GameScene } from './game.js';
 
 const L = () => LANGS[state.lang] || LANGS.ko;
 const TABS_ = () => L().tabs;
 
+// ── 통합 설정: 화면 구역 (시간대) ──
+let menuWorld = null;
+defineSection({
+  id: 'screen', title: '화면', icon: '🖼️', order: 5,
+  items: [{
+    type: 'custom', render(box) {
+      const row = document.createElement('div'); row.className = 'pc-row';
+      const lab = document.createElement('label'); lab.textContent = '시간대'; row.appendChild(lab);
+      const btns = document.createElement('div'); btns.className = 'pc-btns';
+      const list = [['☀️ 낮', 0], ['🌇 저녁', 1], ['🌙 밤', 2]];
+      const els = list.map(([t, i]) => {
+        const bt = document.createElement('button'); bt.className = 'pc-btn' + (i === state.theme ? ' on' : ''); bt.textContent = t;
+        bt.onclick = () => {
+          state.theme = i; save('hangulCar.theme', i);
+          if (menuWorld) menuWorld.setTheme(i);
+          els.forEach(e => e.classList.remove('on')); bt.classList.add('on');
+        };
+        btns.appendChild(bt); return bt;
+      });
+      row.appendChild(btns);
+      const note = document.createElement('div'); note.className = 'pc-note'; note.textContent = '닫으면 메뉴에도 바로 적용돼요. 우주 기지는 늘 밤이에요.';
+      row.appendChild(note);
+      box.appendChild(row);
+    },
+  }],
+});
+
 export class MenuScene extends Scene {
   enter() {
+    menuWorld = this.world;
     const theme = THEMES[state.theme];
     this.theme = theme;
     state.word = null; state.wordIdx = 0; state.wordDefs = null;
@@ -110,28 +139,14 @@ export class MenuScene extends Scene {
   }
 
   // ── 낮/저녁/밤 ──
+  // ── ⚙️ 설정 (부모님 확인 후 열림) ──
   _themeButtons() {
-    const icons = [sunIcon, sunsetIcon, moonIcon];
-    icons.forEach((mk, i) => {
-      const active = i === state.theme;
-      const b = new Button(this.world.tweens, {
-        w: 68, h: 68, colors: active ? BTN.blue : BTN.dark, icon: mk(34),
-        border: active ? '#ffffff' : 'rgba(255,255,255,0.35)',
-        onTap: () => {
-          if (i === state.theme) return;
-          state.theme = i; save('hangulCar.theme', i);
-          this.world.setTheme(i);
-          this.world.goto(MenuScene, {}, { fade: false });
-        },
-      });
-      b.position.set(DW - 52 - (2 - i) * 82, 52);
-      if (active) {
-        const g = glowSprite(0x7fc4ff, 0.9, 0.6);
-        b.addChildAt(g, 0);
-        this.tw(g, { alpha: 0.25 }, { duration: 900, yoyo: true, repeat: -1, ease: Ease.inOutSine });
-      }
-      this.view.addChild(b);
+    const b = new Button(this.world.tweens, {
+      w: 136, h: 64, text: '⚙️ 설정', size: 26, colors: BTN.dark, border: 'rgba(255,255,255,0.55)',
+      onTap: () => parentGate(() => parentPanel(() => this.world.goto(MenuScene, {}, { fade: false }))),
     });
+    b.position.set(DW - 20 - 68, 50);
+    this.view.addChild(b);
   }
 
   // ── 한글 / ABC 전환 ──
@@ -174,33 +189,8 @@ export class MenuScene extends Scene {
     this.view.addChild(c);
   }
 
-  // ── 설정 버튼(부모님용): 길게 눌러야 열림 (아이가 실수로 열지 않게) ──
+  // ── 아이 돌봄: 첫 터치에 이름 인사, 놀이 시간 확인 ──
   _parentButton() {
-    const c = new Container();
-    c.position.set(46, DH_ - 40);
-    const ring = new Graphics();
-    const bg = new Graphics().circle(0, 0, 26).fill({ color: 0x0a1432, alpha: 0.6 }).circle(0, 0, 26).stroke({ width: 2, color: 0xffffff, alpha: 0.35 });
-    const t = label('⚙️', 26, 0xffffff, { shadow: false });
-    c.addChild(bg, ring, t);
-    c.eventMode = 'static'; c.cursor = 'pointer';
-    c.hitArea = new Rectangle(-34, -34, 68, 68);
-    let start = 0, timer = null;
-    const draw = k => { ring.clear(); if (k > 0) ring.arc(0, 0, 30, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * k).stroke({ width: 5, color: 0xffd23f }); };
-    const cancel = () => { start = 0; draw(0); if (timer) { this.world.app.ticker.remove(timer); timer = null; } };
-    c.on('pointerdown', e => {
-      e.stopPropagation();
-      start = performance.now();
-      timer = () => {
-        const k = Math.min(1, (performance.now() - start) / 1200);
-        draw(k);
-        if (k >= 1) { cancel(); parentGate(() => parentPanel(() => this.world.goto(MenuScene, {}, { fade: false }))); }
-      };
-      this.world.app.ticker.add(timer);
-    });
-    c.on('pointerup', cancel); c.on('pointerupoutside', cancel); c.on('pointerout', cancel);
-    this.view.addChild(c);
-    this.onDestroy = ((old) => () => { cancel(); old.call(this); })(this.onDestroy);
-    // 첫 터치에 아이 이름으로 인사, 놀이 시간 확인
     this.listen('pointerdown', () => greetOnce());
     this.tick(() => { checkWarn(); if (timeOver() && !restShown()) showRest(() => {}); });
   }
@@ -257,7 +247,7 @@ export class MenuScene extends Scene {
       w: 136, h: 64, text: '🚗 도감', size: 26, colors: BTN.orange, border: 'rgba(255,255,255,0.7)',
       onTap: () => openGarage(),
     });
-    b.position.set(DW - 52 - 2 * 82 - 118, 50);
+    b.position.set(DW - 20 - 136 - 14 - 68, 50);
     this.view.addChild(b);
   }
 

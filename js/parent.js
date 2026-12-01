@@ -113,7 +113,7 @@ export function parentGate(onPass) {
   box.appendChild(cancel);
   wrap.appendChild(box);
   ['pointerdown', 'touchstart', 'mousedown'].forEach(ev => wrap.addEventListener(ev, stop));
-  wrap.onclick = e => { if (e.target === wrap) wrap.remove(); };
+  // 바깥을 눌러 닫기는 하지 않음: 터치한 손가락을 뗄 때 생기는 click이 방금 열린 창을 바로 닫아 버리기 때문
   document.body.appendChild(wrap);
 }
 
