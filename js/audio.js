@@ -107,8 +107,7 @@ if (window.speechSynthesis) {
 
 function browserSpeak(text, lang = 'ko') {
   if (!window.speechSynthesis) return;
-  window.speechSynthesis.cancel();
-  voiceToken++;
+  stopVoice();                      // 미리 만든 음성이 나오는 중이면 멈추고 말함 (겹치지 않게)
   speechEndsAt = performance.now() + 400 + String(text).length * 230;   // 대략 끝나는 시각
   const u = new SpeechSynthesisUtterance(text);
   if (!voices[lang]) voices[lang] = pickVoice(lang);
@@ -257,8 +256,9 @@ export async function speak(rawText) {
       url = URL.createObjectURL(await res.blob());
       ttsCache[text] = url;
     }
-    if (ttsAudio) ttsAudio.pause();
+    stopVoice();
     ttsAudio = new Audio(url);
+    speechEndsAt = performance.now() + 400 + text.length * 230;
     await ttsAudio.play();
   } catch (e) {
     ttsServerOk = false;      // 한 번 실패하면 이번 접속 동안은 브라우저 음성만 사용
@@ -415,6 +415,28 @@ export function horn(kind = 'car') {
     for (const f of fs) { const o = ctx.createOscillator(); o.type = 'square'; o.frequency.value = f; o.connect(lp); o.start(t); o.stop(t + dur + 0.02); }
   }
 }
+
+// ── 차례대로 말하기 ────────────────────────────────────────
+// speak()는 하던 말을 끊고 바로 말한다. sayAfter()는 하던 말이 끝날 때까지 기다렸다가 말한다.
+// 그래서 어떤 경우에도 두 목소리가 겹치지 않는다.
+function speaking() {
+  return performance.now() < speechEndsAt || !!(window.speechSynthesis && window.speechSynthesis.speaking) || (ttsAudio && !ttsAudio.paused && !ttsAudio.ended);
+}
+function waitIdle() {
+  return new Promise(res => {
+    const f = () => (speaking() ? setTimeout(f, 120) : res());
+    setTimeout(f, 80);
+  });
+}
+let sayChain = Promise.resolve();
+/** 지금 하는 말이 끝난 뒤에 이어서 말하기 (여러 번 불러도 순서대로) */
+export function sayAfter(text) {
+  sayChain = sayChain.then(waitIdle).then(() => speak(text)).then(waitIdle).catch(() => {});
+  return sayChain;
+}
+
+/** 지금 하는 말(과 차례 기다리는 말)이 모두 끝나면 */
+export function afterSpeech() { return sayChain.then(waitIdle); }
 
 /** 말을 다 한 뒤에 fn 실행 (그사이 다른 말을 시작하면 실행하지 않음) */
 export async function speakThen(text, fn) {

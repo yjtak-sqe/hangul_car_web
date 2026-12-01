@@ -7,11 +7,11 @@ import { CHAR_GROUPS, LANGS } from '../data.js';
 import { buildLayout, GLYPH_S, roadPoint, roadLength } from '../strokes.js';
 import { bakeParkingLot } from '../lot.js';
 import { placeOf } from '../places.js';
-import { care, withName, timeOver, checkWarn, showRest, restShown } from '../parent.js';
+import { care, withName, callName, timeOver, checkWarn, showRest, restShown } from '../parent.js';
 import { Ease } from '../tween.js';
 import { Button, BTN, label, speakerIcon, checkIcon, glowSprite, musicIcon } from '../ui.js';
 import { CarView, Particles } from '../fx.js';
-import { playBgm, stopBgm, speak, preloadSpeech, sfx, unlockAudio, isMusicOn, setMusic, engine, horn, speakThen } from '../audio.js';
+import { playBgm, stopBgm, speak, preloadSpeech, sfx, unlockAudio, isMusicOn, setMusic, engine, horn, speakThen, sayAfter, afterSpeech } from '../audio.js';
 import { MenuScene } from './menu.js';
 
 // 배치 영역 (설계 좌표)
@@ -762,7 +762,9 @@ export class GameScene extends Scene {
     sfx.park(this.filled);
     if (this.filled + 1 < this.total && Math.random() < 0.3) {
       const praise = ['좋아', '최고', '잘했어요', '주차 성공!'];
-      this.wait(280).then(() => !this.dead && !this.held && speak(praise[Math.floor(Math.random() * praise.length)]));
+      // 마지막 칸이면 칭찬은 건너뜀 → 완성 안내 한 번만 나오게
+      const last = this.slots.every(x => x.car);
+      if (!last) this.wait(280).then(() => !this.dead && !this.held && speak(praise[Math.floor(Math.random() * praise.length)]));
     }
     this.filled++;
     this._updateProg();
@@ -1020,7 +1022,8 @@ export class GameScene extends Scene {
       addText('단어 완성!', 40, 0x5a3a00, -ph / 2 + 70);
       bigLetter(w, w.length <= 3 ? 130 : 96);
       addText('단어를 모두 주차했어요!', 28, 0x1f63d6, 68);
-      speak([w, '단어를 모두 주차했어요!']);
+      if (care.name) { sayAfter(w); sayAfter(`${callName()}, 단어를 모두 주차했어! 최고야!`); }
+      else speak([w, '단어를 모두 주차했어요!']);
       btn('🔊 단어 읽기', BTN.teal, -210, 150, () => speak(w), 190);
       btn('🔄 다시 하기', BTN.green, 0, 150, () => { state.wordIdx = 0; go(GameScene, { ch: word[0], wordMode: true }); }, 190);
       btn('메뉴로 ▶', BTN.blue, 210, 150, () => { state.tab = LANGS[state.lang].tabs[0]; go(MenuScene); }, 190);
@@ -1041,7 +1044,9 @@ export class GameScene extends Scene {
       addText('완성! 잘했어요!', 42, 0x5a3a00, -ph / 2 + 70);
       bigLetter(this.ch, 150);
       addText('브라보! 정말 잘했어요!', 28, 0x1f63d6, 68);
-      speak([this.ch, Math.random() < 0.5 ? '브라보! 정말 잘했어요!' : '완성! 잘했어요!']);
+      // 순서 고정: 글자 → 칭찬 한 마디 (이름이 있으면 이름 불러 칭찬)
+      if (care.name) { sayAfter(this.ch); sayAfter(`${callName()}, 완성! 정말 잘했어!`); }
+      else speak([this.ch, '완성! 잘했어요!']);
       btn('🔊 다시 읽기', BTN.teal, -210, 150, () => speak(this.ch), 190);
       btn('🔄 다시 하기', BTN.green, 0, 150, () => go(GameScene, { ch: this.ch }), 190);
       btn('다음 글자 ▶', BTN.blue, 210, 150, () => {
@@ -1050,11 +1055,10 @@ export class GameScene extends Scene {
         go(GameScene, { ch: list[(i + 1) % list.length] });
       }, 190);
     }
-    // 이름 불러 칭찬 / 놀이 시간이 끝났으면 쉬는 화면으로
-    this.wait(2600).then(() => {
-      if (this.dead) return;
-      if (timeOver()) { if (!restShown()) showRest(() => this.world.goto(MenuScene)); return; }
-      if (care.name && Math.random() < 0.7) speak(withName(['정말 멋지다!', '최고야!', '잘했어! 대단해!'][Math.floor(Math.random() * 3)]));
+    // 놀이 시간이 끝났으면 완성 안내가 끝난 뒤 쉬는 화면으로
+    this.wait(1500).then(() => {
+      if (this.dead || !timeOver() || restShown()) return;
+      afterSpeech().then(() => !this.dead && !restShown() && showRest(() => this.world.goto(MenuScene)));
     });
   }
 }

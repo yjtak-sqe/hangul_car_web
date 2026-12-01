@@ -1,7 +1,7 @@
 // 부모 공간: 부모 확인(문제 풀기) → 설정 (아이 이름 · 놀이 시간 · 음악)
 // 모든 정보는 이 기기 브라우저 안(localStorage)에만 저장한다. 서버로 보내지 않는다.
 import { save } from './config.js';
-import { speak, unlockAudio, isMusicOn, setMusic } from './audio.js';
+import { speak, sayAfter, unlockAudio, isMusicOn, setMusic } from './audio.js';
 
 const load = (k, d) => { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch { return d; } };
 
@@ -27,7 +27,7 @@ let greeted = false;
 export function greetOnce() {
   if (greeted || !care.name) return;
   greeted = true;
-  speak(`${callName()}, 반가워! 이제부터 글자 놀이를 해 보자!`);
+  sayAfter(`${callName()}, 반가워! 이제부터 글자 놀이를 해 보자!`);
 }
 
 // ── 놀이 시간 ───────────────────────────────────────────────
@@ -42,7 +42,7 @@ function setPlay(min) {
 export function checkWarn() {
   if (!care.playUntil || care.warned) return;
   const left = timeLeft();
-  if (left > 0 && left < 60000) { care.warned = true; speak(withName('1분 뒤에 자동차들이 집에 갈 거야.')); }
+  if (left > 0 && left < 60000) { care.warned = true; sayAfter(withName('1분 뒤에 자동차들이 집에 갈 거야.')); }
 }
 
 // ── 화면 (HTML 위에 띄움) ───────────────────────────────────
@@ -192,6 +192,6 @@ export function showRest(onUnlock = () => {}) {
   restEl.appendChild(un);
   ['pointerdown', 'touchstart', 'mousedown'].forEach(ev => restEl.addEventListener(ev, stop));
   document.body.appendChild(restEl);
-  speak(withName('자동차들이 집에 갈 시간이야. 오늘도 정말 재미있었어! 내일 또 놀자!'));
+  sayAfter(withName('자동차들이 집에 갈 시간이야. 오늘도 정말 재미있었어! 내일 또 놀자!'));
 }
 export function restShown() { return !!restEl; }
