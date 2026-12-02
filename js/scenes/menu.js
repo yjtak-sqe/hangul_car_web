@@ -4,7 +4,7 @@ import { DW, DH as DH_, state, save } from '../config.js';
 import { THEMES, bakePanel } from '../art.js';
 import { randomVehicle } from '../vehicles.js';
 import { CHAR_GROUPS, getCharDef, LANGS } from '../data.js';
-import { carCount } from '../strokes.js';
+import { carCount, strokeCount } from '../strokes.js';
 import { Ease } from '../tween.js';
 import { Button, BTN, label, sunIcon, sunsetIcon, moonIcon, fullscreenIcon, glowSprite } from '../ui.js';
 import { CarView } from '../fx.js';
@@ -13,6 +13,9 @@ import { PLACES, placeOf } from '../places.js';
 import { openSettings, greetOnce, timeOver, showRest, restShown, checkWarn } from '../parent.js';
 import { defineSection } from '../settings.js';
 import { GameScene } from './game.js';
+import { HardScene } from './hard.js';
+
+const playScene = () => (state.mode === 'hard' ? HardScene : GameScene);
 
 const L = () => LANGS[state.lang] || LANGS.ko;
 const TABS_ = () => L().tabs;
@@ -40,6 +43,20 @@ defineSection({
       const note = document.createElement('div'); note.className = 'pc-note'; note.textContent = '닫으면 메뉴에도 바로 적용돼요. 우주 기지는 늘 밤이에요.';
       row.appendChild(note);
       box.appendChild(row);
+      // 게임 모드
+      const row2 = document.createElement('div'); row2.className = 'pc-row';
+      const lab2 = document.createElement('label'); lab2.textContent = '게임 모드'; row2.appendChild(lab2);
+      const btns2 = document.createElement('div'); btns2.className = 'pc-btns';
+      const els2 = [['🎈 놀이 (쉬움)', 'easy'], ['✏️ 획순 (어려움)', 'hard']].map(([t, m]) => {
+        const bt = document.createElement('button'); bt.className = 'pc-btn' + (m === state.mode ? ' on' : ''); bt.textContent = t;
+        bt.onclick = () => { state.mode = m; save('hangulCar.mode', m); els2.forEach(e => e.classList.remove('on')); bt.classList.add('on'); };
+        btns2.appendChild(bt); return bt;
+      });
+      row2.appendChild(btns2);
+      const note2 = document.createElement('div'); note2.className = 'pc-note';
+      note2.textContent = '획순 모드: 획 하나에 긴 탈것 한 대, 쓰는 순서대로만 세울 수 있어요. 화면도 차분하게 바뀌어요.';
+      row2.appendChild(note2);
+      box.appendChild(row2);
     },
   }],
 });
@@ -58,6 +75,7 @@ export class MenuScene extends Scene {
     this._langToggle();
     this._garageButton();
     this._placeButton();
+    this._modeToggle();
     if (!TABS_().includes(state.tab)) state.tab = TABS_()[0];
     this._tabs(theme);
     this.cards = null;
@@ -119,7 +137,8 @@ export class MenuScene extends Scene {
   _setSub(tab, animate) {
     const sub = this.subC;
     if (!sub) return;
-    const [name, hint] = (L().subs && L().subs[tab]) || ['', '배울 글자를 골라보세요!'];
+    let [name, hint] = (L().subs && L().subs[tab]) || ['', '배울 글자를 골라보세요!'];
+    if (state.mode === 'hard') hint = state.lang === 'en' ? 'Park in stroke order!' : '획순대로 차를 세워 봐요!';
     sub.removeChildren().forEach(c => c.destroy());
     const o = { shadow: true, shadowA: 0.5, shadowD: 3, stroke: this.subTheme.textStroke, strokeW: 5 };
     const parts = [];
@@ -193,6 +212,46 @@ export class MenuScene extends Scene {
   _parentButton() {
     this.listen('pointerdown', () => greetOnce());
     this.tick(() => { checkWarn(); if (timeOver() && !restShown()) showRest(() => {}); });
+  }
+
+  // ── 놀이 모드(쉬움) / 획순 모드(어려움) ──
+  _modeToggle() {
+    const W = 300, h = 58, segW = (W - 12) / 2;
+    const c = new Container();
+    c.position.set(DW - 20 - W / 2, 128);
+    const bg = new Sprite(bakePanel(W, h, { r: h / 2, top: 'rgba(8,16,48,0.62)', bottom: 'rgba(8,16,48,0.5)',
+      border: 'rgba(255,255,255,0.35)', borderW: 2, shadow: 0.3, shadowY: 6, blur: 12, gloss: 0.12 }).tex);
+    bg.anchor.set(0.5);
+    c.addChild(bg);
+    const modes = ['easy', 'hard'];
+    const ind = new Sprite(bakePanel(segW, h - 10, { r: (h - 10) / 2, top: BTN.teal[0], bottom: BTN.teal[1],
+      border: 'rgba(255,255,255,0.7)', borderW: 2, shadow: 0.25, shadowY: 3, blur: 6, gloss: 0.45 }).tex);
+    ind.anchor.set(0.5);
+    ind.x = (modes.indexOf(state.mode) - 0.5) * segW;
+    c.addChild(ind);
+    ['🎈 놀이', '✏️ 획순'].forEach((txt, i) => {
+      const x = (i - 0.5) * segW;
+      const t = label(txt, 25, 0xffffff, { shadow: true, shadowA: 0.35, shadowD: 2 });
+      t.x = x;
+      t.alpha = modes[i] === state.mode ? 1 : 0.6;
+      c.addChild(t);
+      const hit = new Graphics().rect(x - segW / 2, -h / 2, segW, h).fill({ color: 0xffffff, alpha: 0.001 });
+      hit.eventMode = 'static'; hit.cursor = 'pointer';
+      hit.on('pointerdown', e => { e.stopPropagation(); unlockAudio(); });
+      hit.on('pointertap', e => {
+        e.stopPropagation();
+        if (state.mode === modes[i]) return;
+        sfx.click();
+        state.mode = modes[i];
+        save('hangulCar.mode', state.mode);
+        speak(i ? '획순 모드' : '놀이 모드');
+        this.tw(ind, { x }, { duration: 260, ease: Ease.outBack }).done.then(() => {
+          if (!this.dead) this.world.goto(MenuScene, {}, { fade: false });
+        });
+      });
+      c.addChild(hit);
+    });
+    this.view.addChild(c);
   }
 
   // ── 장소 고르기 (도시·소방서·공사장·눈 마을) ──
@@ -366,11 +425,17 @@ export class MenuScene extends Scene {
       const chipBg = new Graphics().roundRect(-40, -15, 80, 30, 15)
         .fill({ color: dark ? 0x0a1230 : 0x1d3f9e, alpha: dark ? 0.75 : 0.12 });
       chip.addChild(chipBg);
-      const mini = new CarView(randomVehicle('city')); mini.setLength(30); mini.angle = -90; mini.x = -16;
-      mini.shadow.visible = false;
-      chip.addChild(mini);
-      const cnt = label(`${carCount(chr)}`, 22, dark ? 0xcfe2ff : 0x1d3f9e);
-      cnt.x = 15; cnt.y = -1;
+      const hard = state.mode === 'hard';
+      if (hard) {
+        const pen = label('✏️', 18, 0xffffff, { shadow: false }); pen.x = -20;
+        chip.addChild(pen);
+      } else {
+        const mini = new CarView(randomVehicle('city')); mini.setLength(30); mini.angle = -90; mini.x = -16;
+        mini.shadow.visible = false;
+        chip.addChild(mini);
+      }
+      const cnt = label(hard ? `${strokeCount(chr)}획` : `${carCount(chr)}`, 22, dark ? 0xcfe2ff : 0x1d3f9e);
+      cnt.x = hard ? 12 : 15; cnt.y = -1;
       chip.addChild(cnt);
       card.addChild(chip);
 
@@ -395,7 +460,7 @@ export class MenuScene extends Scene {
       card.on('pointertap', e => {
         e.stopPropagation();
         sfx.click();
-        this.world.goto(GameScene, { ch: chr });
+        this.world.goto(playScene(), { ch: chr });
       });
       c.addChild(card);
     });
@@ -463,7 +528,7 @@ export class MenuScene extends Scene {
     state.wordIdx = 0;
     state.wordDefs = chars.map(c => getCharDef(c));
     this._hideWordUI();
-    this.world.goto(GameScene, { ch: chars[0], wordMode: true });
+    this.world.goto(playScene(), { ch: chars[0], wordMode: true });
   }
 
   onLayout() {

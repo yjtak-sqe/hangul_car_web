@@ -22,7 +22,8 @@ const C = {
   'ㄱ': G,
   'ㄴ': [[L(.2, .12, .2, .8), L(.2, .8, .86, .8)]],
   'ㄷ': [[L(.2, .18, .82, .18)], [L(.2, .18, .2, .82), L(.2, .82, .86, .82)]],
-  'ㄹ': [[L(.18, .14, .8, .14), L(.8, .14, .8, .48), L(.8, .48, .2, .48), L(.2, .48, .2, .84), L(.2, .84, .86, .84)]],
+  // ㄹ은 3획: ㄱ → ㅡ → ㄴ
+  'ㄹ': [[L(.18, .14, .8, .14), L(.8, .14, .8, .48)], [L(.2, .48, .8, .48)], [L(.2, .48, .2, .84), L(.2, .84, .86, .84)]],
   'ㅁ': [[L(.18, .18, .18, .82)], [L(.18, .18, .82, .18), L(.82, .18, .82, .82)], [L(.18, .82, .82, .82)]],
   'ㅂ': [[L(.2, .12, .2, .86)], [L(.8, .12, .8, .86)], [L(.2, .48, .8, .48)], [L(.2, .86, .8, .86)]],
   'ㅅ': [[Q(.5, .14, .44, .6, .12, .86)], [Q(.47, .42, .62, .72, .88, .86)]],
@@ -220,9 +221,9 @@ function flatten(stroke, S) {
         push(a[0] + a[2] * Math.cos(th), a[1] + a[3] * Math.sin(th));
       }
     } else if (t === 'E') {
-      // 꼭대기에서 시작해서 시계 방향
+      // 꼭대기에서 시작해서 시계 반대 방향 (ㅇ·O 를 쓰는 방향)
       for (let i = 0; i <= 72; i++) {
-        const th = -Math.PI / 2 + (i / 72) * Math.PI * 2;
+        const th = -Math.PI / 2 - (i / 72) * Math.PI * 2;
         push(a[0] + a[2] * Math.cos(th), a[1] + a[3] * Math.sin(th));
       }
       closed = true;
@@ -320,6 +321,9 @@ export function buildLayout(ch, S) {
   for (const r of roads) for (const [x, y] of r.pts) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
   return { roads, slots, d, bounds: { x0, y0, x1, y1 } };
 }
+
+/** 글자의 획 수 */
+export function strokeCount(ch) { return glyphStrokes(ch).length; }
 
 /** 메뉴 카드에 표시할 자동차 대수 */
 const _countCache = {};
