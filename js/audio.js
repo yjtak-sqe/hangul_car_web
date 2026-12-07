@@ -228,7 +228,7 @@ async function speakList(list) {
   await voiceReady;
   const parts = list.map(t => {
     const raw = String(t).trim();
-    if (/^[A-Za-z]+$/.test(raw) && !voiceIndex?.ko?.[raw]) return pathsFor(raw, 'en');
+    if (/[A-Za-z]/.test(raw) && /^[A-Za-z0-9 ,.!?'-]+$/.test(raw) && !voiceIndex?.ko?.[raw]) return pathsFor(raw, 'en');
     return pathsFor(JAMO_SAY[raw] || raw, 'ko');
   });
   if (parts.every(Boolean) && await speakFile('', 'ko', parts.flat())) return;
@@ -250,7 +250,8 @@ export async function speak(rawText, kind = 'guide') {
   // 'SUV' 처럼 영어 글자로 된 한국어 이름은 한국어 음성 파일을 먼저 쓴다
   await voiceReady;
   if (voiceIndex?.ko?.[raw] && raw.length > 1 && await speakFile(raw, 'ko')) return;
-  if (/^[A-Za-z]+$/.test(raw)) {
+  // 영어 낱말·문장 ('Too long!', '3 strokes' 등)은 영어 음성으로
+  if (/[A-Za-z]/.test(raw) && /^[A-Za-z0-9 ,.!?'-]+$/.test(raw)) {
     if (await speakFile(raw, 'en')) return;
     browserSpeak(raw.length === 1 ? LETTER_SAY[raw.toLowerCase()] : raw.toLowerCase(), 'en');
     return;

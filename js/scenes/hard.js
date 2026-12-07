@@ -30,6 +30,7 @@ const countWord = n => state.lang === 'en'
   ? ['one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen'][n - 1] || String(n)
   : n <= 10 ? COUNT_KO[n - 1] : '열' + COUNT_KO[n - 11];
 
+const strokesEn = n => (n === 1 ? '1 stroke' : `${n} strokes`);
 const dist = (ax, ay, bx, by) => Math.hypot(ax - bx, ay - by);
 const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 
@@ -101,7 +102,7 @@ export class HardScene extends Scene {
     this.tw(this.field, { alpha: 1 }, { duration: 400 });
     this.wait(500).then(() => {
       if (this.dead) return;
-      speak([[this.ch, 'letter'], state.lang === 'en' ? `${this.strokes.length} strokes` : `${this.strokes.length}획이에요`]);
+      speak([[this.ch, 'letter'], state.lang === 'en' ? strokesEn(this.strokes.length) : `${this.strokes.length}획이에요`]);
     });
   }
 
@@ -219,7 +220,7 @@ export class HardScene extends Scene {
     c.position.set(Math.max(LOT.x + 70, x), y);
     const t = label(this.ch, 84, INK, { shadow: false });
     t.y = -60;
-    const n = label(state.lang === 'en' ? `${this.strokes.length} strokes` : `${this.strokes.length}획`, 30, 0x8a7a5a, { shadow: false });
+    const n = label(state.lang === 'en' ? strokesEn(this.strokes.length) : `${this.strokes.length}획`, 30, 0x8a7a5a, { shadow: false });
     n.y = 6;
     const btn = new Button(this.world.tweens, {
       w: 66, h: 66, colors: CALM.sand, icon: speakerIcon(30), border: 'rgba(255,255,255,0.8)',
@@ -669,7 +670,7 @@ export class HardScene extends Scene {
       panel.addChild(b);
     };
     const go = (scene, params) => this.world.goto(scene, params);
-    const strokesTxt = state.lang === 'en' ? `${n} strokes in order!` : `${n}획을 순서대로 썼어요!`;
+    const strokesTxt = state.lang === 'en' ? `${strokesEn(n)} in order!` : `${n}획을 순서대로 썼어요!`;
 
     if (isWord && lastChar) {
       const w = word.join('');
