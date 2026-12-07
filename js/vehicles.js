@@ -19,6 +19,12 @@ function shade(h, amt) {
   return rgb2hex(c.map(v => amt >= 0 ? v + (255 - v) * amt : v * (1 + amt)));
 }
 
+/** 지붕처럼 넓은 면: 차 색을 살짝 밝게 (흰 차는 그대로 흰색) */
+function tint(c, a = 0.2) {
+  const [r, g, b] = hex2rgb(c);
+  return shade(c, (0.3 * r + 0.59 * g + 0.11 * b) < 70 ? a * 0.45 : a);   // 검은 차는 덜 밝게 (회색으로 안 보이게)
+}
+
 function rr(g, x, y, w, h, r) {
   r = Math.max(0, Math.min(r, w / 2, h / 2));
   g.beginPath();
@@ -589,7 +595,9 @@ function bus(g, W, c, o = {}) {
   // 지붕
   rr(g, 5, 13, W - 10, H - 38, 4);
   const rg = g.createLinearGradient(5, 0, W - 5, 0);
-  rg.addColorStop(0, shade(o.roof ?? '#e8eaee', -0.15)); rg.addColorStop(0.45, o.roof ?? '#f6f7f9'); rg.addColorStop(1, shade(o.roof ?? '#e8eaee', -0.25));
+  // 지붕은 차 색을 살짝 밝게 (위에서 볼 때 이름의 색이 보이게)
+  const roofC = o.roof ?? tint(c);
+  rg.addColorStop(0, shade(roofC, -0.15)); rg.addColorStop(0.45, roofC); rg.addColorStop(1, shade(roofC, -0.25));
   g.fillStyle = rg; g.fill();
   // 에어컨, 환기구
   rr(g, W * 0.22, 40, W * 0.56, 26, 4); g.fillStyle = '#c4c9d1'; g.fill();
@@ -620,7 +628,7 @@ T.schoolbus = {
 };
 T.minibus = {
   name: '미니버스', W: 62, draw: (g, W, c) => {
-    passenger(g, W, c, { hood: 18, ws: 18, roof: 82, rear: 12, r: 14, roofColor: '#f2f3f5', ax2: 0.2 });
+    passenger(g, W, c, { hood: 18, ws: 18, roof: 82, rear: 12, r: 14, roofColor: tint(c), ax2: 0.2 });
     rr(g, W * 0.26, 44, W * 0.48, 22, 4); g.fillStyle = '#c4c9d1'; g.fill();
     for (let y = 48; y < 64; y += 4) line(g, W * 0.3, y, W * 0.7, y, 'rgba(0,0,0,0.2)');
   },
@@ -630,10 +638,10 @@ T.truck = {
     const H = VEH_LEN;
     wheels(g, W, [H * 0.14, H * 0.3, H * 0.8], { tw: 9, tl: 22 });
     // 짐칸 상자
-    paint(g, 1, 3, W - 2, H - 46, 3, o.box ?? '#f2f3f5', { shadow: true });
+    paint(g, 1, 3, W - 2, H - 46, 3, o.box ?? c, { shadow: true });
     for (let y = 12; y < H - 46; y += 10) line(g, 4, y, W - 4, y, 'rgba(0,0,0,0.1)');
-    g.save(); g.fillStyle = c; g.fillRect(4, 40, W - 8, 16); g.restore();
-    text(g, o.label ?? '택배', W / 2, 48, 9, '#fff', -Math.PI / 2);
+    g.save(); g.fillStyle = '#f4f6f8'; g.fillRect(W / 2 - 8, 14, 16, 68); g.restore();
+    text(g, o.label ?? '택배', W / 2, 48, 9, '#2b2f36', -Math.PI / 2);
     cab(g, W, c, { len: 38, y: H - 42 });
   },
 };
@@ -674,8 +682,8 @@ T.tanker = {
   name: '탱크로리', W: 60, draw: (g, W, c) => {
     const H = VEH_LEN;
     wheels(g, W, [H * 0.12, H * 0.28, H * 0.8], { tw: 9, tl: 21 });
-    paint(g, 2, 3, W - 4, H - 46, (W - 4) / 2, '#dfe3e8', { shadow: true, metal: true });
-    g.save(); rr(g, 2, 3, W - 4, H - 46, (W - 4) / 2); g.clip(); g.fillStyle = c; g.fillRect(0, 44, W, 10); g.restore();
+    paint(g, 2, 3, W - 4, H - 46, (W - 4) / 2, c, { shadow: true, metal: true });
+    g.save(); rr(g, 2, 3, W - 4, H - 46, (W - 4) / 2); g.clip(); g.fillStyle = '#f4f6f8'; g.fillRect(0, 46, W, 6); g.restore();
     [20, 60].forEach(y => { circle(g, W / 2, y, 6); g.fillStyle = '#9aa0a8'; g.fill(); g.lineWidth = 1; g.strokeStyle = '#555'; g.stroke(); });
     line(g, W / 2, 8, W / 2, H - 48, 'rgba(0,0,0,0.25)', 1.5);
     cab(g, W, c, { len: 38, y: H - 42 });
@@ -685,11 +693,12 @@ T.garbage = {
   name: '청소차', W: 62, fixed: ['#2f9e57', '#f2f3f5'], draw: (g, W, c) => {
     const H = VEH_LEN;
     wheels(g, W, [H * 0.14, H * 0.3, H * 0.8], { tw: 9, tl: 22 });
-    paint(g, 0, 3, W, H - 46, 8, c === '#f2f3f5' ? '#2f9e57' : '#f2f3f5', { shadow: true });
+    const other = c === '#f2f3f5' ? '#2f9e57' : '#f2f3f5';
+    paint(g, 0, 3, W, H - 46, 8, c, { shadow: true });
     for (let y = 10; y < H - 48; y += 8) line(g, 4, y, W - 4, y, 'rgba(0,0,0,0.18)', 2);
     rr(g, 6, 3, W - 12, 12, 3); g.fillStyle = '#555'; g.fill();
-    text(g, '♻', W / 2, 52, 16, c === '#f2f3f5' ? '#fff' : '#2f9e57');
-    cab(g, W, c, { len: 38, y: H - 42 });
+    text(g, '♻', W / 2, 52, 16, other);
+    cab(g, W, other, { len: 38, y: H - 42 });
     lightbar(g, W, H - 42, ['#ffb300', '#ffb300']);
   },
 };
@@ -828,7 +837,7 @@ T.kart = {
 };
 T.icecream = {
   name: '아이스크림차', W: 60, fixed: ['#ffb6d5', '#a8e6ff', '#fff3a8'], draw: (g, W, c) => {
-    passenger(g, W, c, { hood: 16, ws: 18, roof: 88, rear: 10, r: 14, roofColor: '#ffffff', ax2: 0.18, ax1: 0.8 });
+    passenger(g, W, c, { hood: 16, ws: 18, roof: 88, rear: 10, r: 14, roofColor: tint(c), ax2: 0.18, ax1: 0.8 });
     // 지붕 위 아이스크림
     g.save(); g.translate(W / 2, 62);
     g.beginPath(); g.moveTo(-9, 2); g.lineTo(9, 2); g.lineTo(0, 26); g.closePath(); g.fillStyle = '#d9a35b'; g.fill();
@@ -848,16 +857,16 @@ T.camper = {
   name: '캠핑카', W: 62, draw: (g, W, c) => {
     const H = VEH_LEN;
     wheels(g, W, [H * 0.2, H * 0.32, H * 0.82], { tw: 8, tl: 20 });
-    paint(g, 0, 2, W, H - 4, 12, '#f4f1ea', { shadow: true });
+    paint(g, 0, 2, W, H - 4, 12, c, { shadow: true });
     glass(g, () => trap(g, 6, W - 6, H - 24, 3, W - 3, H - 10), 3, H - 24, W - 6, 14);
-    g.save(); rr(g, 0, 2, W, H - 4, 12); g.clip(); g.fillStyle = c; g.fillRect(0, 70, W, 6); g.fillRect(0, 80, W, 3); g.restore();
+    g.save(); rr(g, 0, 2, W, H - 4, 12); g.clip(); g.fillStyle = '#f4f1ea'; g.fillRect(0, 70, W, 6); g.fillRect(0, 80, W, 3); g.restore();
     rr(g, W * 0.2, 16, W * 0.6, 24, 3); g.fillStyle = '#d5d2ca'; g.fill();   // 루프 박스
     glass(g, () => rr(g, W * 0.3, 48, W * 0.4, 14, 3), W * 0.3, 48, W * 0.4, 14); // 선루프
     rr(g, 8, 92, W - 16, 10, 2); g.fillStyle = '#bfbbb0'; g.fill();
     for (let x = 10; x < W - 10; x += 6) line(g, x, 92, x, 102, 'rgba(0,0,0,0.15)');
     headlights(g, W, H - 9, { w: 10, h: 4 });
     taillights(g, W, 4);
-    mirrors(g, W, H - 18, '#f4f1ea');
+    mirrors(g, W, H - 18, c);
   },
 };
 T.post = {
@@ -1056,9 +1065,9 @@ T.snowplow = {
   name: '제설차', W: 64, fixed: ['#fb8c00', '#fdd835'], draw: (g, W, c) => {
     const H = VEH_LEN;
     wheels(g, W, [H * 0.14, H * 0.3, H * 0.68], { tw: 9, tl: 20 });
-    paint(g, 3, 4, W - 6, H - 62, 4, '#6d7178', { shadow: true });
-    rr(g, 8, 8, W - 16, H - 72, 3); g.fillStyle = '#e8eef5'; g.fill();                         // 염화칼슘
-    for (let i = 0; i < 30; i++) { circle(g, 10 + (i * 37) % (W - 20), 12 + (i * 23) % (H - 80), 1.5); g.fillStyle = '#b8c4d0'; g.fill(); }
+    paint(g, 3, 4, W - 6, H - 62, 4, c, { shadow: true });
+    rr(g, 14, 12, W - 28, H - 80, 3); g.fillStyle = '#e8eef5'; g.fill();                       // 염화칼슘
+    for (let i = 0; i < 20; i++) { circle(g, 17 + (i * 37) % (W - 34), 15 + (i * 23) % (H - 86), 1.5); g.fillStyle = '#b8c4d0'; g.fill(); }
     cab(g, W, c, { len: 34, y: H - 58 });
     lightbar(g, W, H - 58, ['#ffb300', '#ffb300']);
     // 앞 V자 날
@@ -1091,7 +1100,7 @@ T.tram = {
     paint(g, 0, 2, W, H - 4, 14, c, { shadow: true });
     glass(g, () => trap(g, 6, W - 6, H - 20, 3, W - 3, H - 6), 3, H - 20, W - 6, 14);
     glass(g, () => trap(g, 3, W - 3, 6, 6, W - 6, 20), 3, 6, W - 6, 14);
-    rr(g, 6, 22, W - 12, H - 44, 4); g.fillStyle = '#f2f3f5'; g.fill();
+    rr(g, 6, 22, W - 12, H - 44, 4); g.fillStyle = tint(c); g.fill();
     for (let y = 24; y < H - 24; y += 12) { glass(g, () => rr(g, 1, y, 3, 9, 1), 1, y, 3, 9); glass(g, () => rr(g, W - 4, y, 3, 9, 1), W - 4, y, 3, 9); }
     // 팬터그래프
     g.strokeStyle = '#333'; g.lineWidth = 2;
@@ -1102,7 +1111,7 @@ T.tram = {
 };
 T.foodtruck = {
   name: '푸드트럭', W: 62, draw: (g, W, c) => {
-    vanBody(g, W, c, { roofColor: '#ffffff' });
+    vanBody(g, W, c, { roofColor: tint(c) });
     awning(g, W, '#ffffff', '#e53935');
     // 지붕 위 핫도그
     g.save(); g.translate(W / 2, 62); g.rotate(-0.3);
@@ -1510,10 +1519,11 @@ T.reefer = {
   name: '냉동탑차', W: 62, size: 1.05, draw: (g, W, c) => {
     const H = VEH_LEN;
     wheels(g, W, [H * 0.14, H * 0.3, H * 0.8], { tw: 9, tl: 22 });
-    paint(g, 1, 3, W - 2, H - 46, 4, '#eef4f8', { shadow: true });
+    paint(g, 1, 3, W - 2, H - 46, 4, c, { shadow: true });
     rr(g, 8, H - 56, W - 16, 10, 3); g.fillStyle = '#5a5d63'; g.fill();           // 냉동기
     for (let x = 12; x < W - 12; x += 4) line(g, x, H - 55, x, H - 47, 'rgba(255,255,255,0.3)');
-    text(g, '❄', W / 2, 40, 22, '#4fc3f7');
+    circle(g, W / 2, 40, 13); g.fillStyle = '#ffffff'; g.fill();
+    text(g, '❄', W / 2, 40, 20, '#4fc3f7');
     cab(g, W, c, { len: 38, y: H - 42 });
   },
 };
@@ -1532,7 +1542,7 @@ T.moving = {
   name: '이삿짐차', W: 62, size: 1.05, draw: (g, W, c) => {
     const H = VEH_LEN;
     wheels(g, W, [H * 0.14, H * 0.3, H * 0.8], { tw: 9, tl: 22 });
-    paint(g, 1, 3, W - 2, H - 46, 4, '#f4f6f8', { shadow: true });
+    paint(g, 1, 3, W - 2, H - 46, 4, c, { shadow: true });
     // 사다리차 붙음
     rr(g, W - 18, 6, 12, H - 52, 2); g.fillStyle = '#fdd835'; g.fill();
     g.fillStyle = '#c98a00'; for (let y = 10; y < H - 48; y += 6) g.fillRect(W - 16, y, 8, 1.5);
@@ -1545,7 +1555,7 @@ T.moving = {
 };
 T.bakery = {
   name: '빵배달밴', W: 60, size: 0.95, draw: (g, W, c) => {
-    vanBody(g, W, c, { roofColor: '#fff3d6' });
+    vanBody(g, W, c, { roofColor: tint(c) });
     // 지붕 위 빵
     g.save(); g.translate(W / 2, 60);
     g.shadowColor = 'rgba(0,0,0,0.4)'; g.shadowBlur = 4; g.shadowOffsetY = 2;
@@ -1613,7 +1623,7 @@ T.bendybus = {
     // 주름 연결부
     rr(g, 3, 64, W - 6, 12, 2); g.fillStyle = '#2b2b2b'; g.fill();
     for (let y = 66; y < 76; y += 2.5) line(g, 4, y, W - 4, y, 'rgba(255,255,255,0.2)');
-    roofPanel(g, 5, 8, W - 10, 52, 4, '#eef0f3'); roofPanel(g, 5, 80, W - 10, 40, 4, '#eef0f3');
+    roofPanel(g, 5, 8, W - 10, 52, 4, tint(c)); roofPanel(g, 5, 80, W - 10, 40, 4, tint(c));
     glass(g, () => trap(g, 5, W - 5, H - 18, 3, W - 3, H - 7), 3, H - 18, W - 6, 11);
     for (let y = 8; y < H - 20; y += 13) if (y < 60 || y > 78) { glass(g, () => rr(g, 0.8, y, 3, 10, 1), 0.8, y, 3, 10); glass(g, () => rr(g, W - 3.8, y, 3, 10, 1), W - 3.8, y, 3, 10); }
     headlights(g, W, H - 6, { w: 8, h: 3 });
@@ -1744,8 +1754,8 @@ T.vanpolice = {
 };
 T.campervan = {
   name: '캠핑밴', W: 60, size: 0.98, draw: (g, W, c) => {
-    vanBody(g, W, c, { roofColor: '#f4f1ea' });
-    rr(g, 8, 22, W - 16, 52, 6); g.fillStyle = '#e8e2d6'; g.fill();               // 팝업 지붕
+    vanBody(g, W, c);
+    rr(g, 8, 22, W - 16, 52, 6); g.fillStyle = tint(c, 0.3); g.fill();             // 팝업 지붕
     g.save(); rr(g, 8, 22, W - 16, 52, 6); g.clip(); for (let y = 22; y < 74; y += 6) line(g, 8, y, W - 8, y, 'rgba(0,0,0,0.12)'); g.restore();
     rr(g, 10, 78, W - 20, 10, 3); g.fillStyle = '#2b2b2b'; g.fill();               // 자전거 거치대
   },
@@ -1797,7 +1807,7 @@ function flatbed(g, W, c, { bed = '#6b5a48', cabLen = 36 } = {}) {
 
 T.cake = {
   name: '케이크트럭', W: 60, draw: (g, W, c) => {
-    vanBody(g, W, c, { roofColor: '#fff7f0' });
+    vanBody(g, W, c, { roofColor: tint(c) });
     const cx = W / 2, cy = 58;
     propShadow(g, () => { circle(g, cx, cy, 22); g.fillStyle = '#f7c6d0'; g.fill(); });
     circle(g, cx, cy, 22); const cg = g.createRadialGradient(cx - 7, cy - 7, 3, cx, cy, 22);
@@ -1980,11 +1990,11 @@ T.wing = {
   name: '윙바디트럭', W: 62, draw: (g, W, c) => {
     const H = VEH_LEN;
     wheels(g, W, [H * 0.14, H * 0.3, H * 0.8], { tw: 9, tl: 22 });
-    paint(g, 1, 3, W - 2, H - 46, 3, '#e9edf1', { shadow: true, metal: true });
+    paint(g, 1, 3, W - 2, H - 46, 3, c, { shadow: true, metal: true });
     // 날개처럼 열리는 지붕 가운데 이음매
     line(g, W / 2, 6, W / 2, H - 46, 'rgba(0,0,0,0.35)', 1.2);
     for (let y = 12; y < H - 46; y += 12) { line(g, 5, y, W / 2 - 3, y, 'rgba(0,0,0,0.08)'); line(g, W / 2 + 3, y, W - 5, y, 'rgba(0,0,0,0.08)'); }
-    g.save(); g.fillStyle = c; g.globalAlpha = 0.9; g.fillRect(4, 30, W - 8, 8); g.restore();
+    g.save(); g.fillStyle = '#f4f6f8'; g.globalAlpha = 0.9; g.fillRect(4, 30, W - 8, 6); g.restore();
     cab(g, W, c, { len: 38, y: H - 42 });
   },
 };
@@ -2113,9 +2123,9 @@ T.shinkansen = {
     g.save(); g.shadowColor = 'rgba(0,0,0,0.5)'; g.shadowBlur = 5; g.shadowOffsetY = 3;
     g.beginPath(); g.moveTo(cx - 18, b.y + b.h - 2); g.lineTo(cx + 18, b.y + b.h - 2); g.lineTo(cx + 18, b.y + 40);
     g.bezierCurveTo(cx + 18, b.y + 10, cx + 4, b.y + 2, cx, b.y + 2); g.bezierCurveTo(cx - 4, b.y + 2, cx - 18, b.y + 10, cx - 18, b.y + 40); g.closePath();
-    const tg = g.createLinearGradient(cx - 18, 0, cx + 18, 0); tg.addColorStop(0, '#1f7a4a'); tg.addColorStop(0.4, '#2fb36a'); tg.addColorStop(1, '#1a6a40');
+    const tg = g.createLinearGradient(cx - 18, 0, cx + 18, 0); tg.addColorStop(0, shade(c, -0.3)); tg.addColorStop(0.4, shade(c, 0.1)); tg.addColorStop(1, shade(c, -0.35));
     g.fillStyle = tg; g.fill(); g.restore();
-    g.fillStyle = '#f4f6f8'; g.beginPath(); g.moveTo(cx - 18, b.y + b.h - 2); g.lineTo(cx - 18, b.y + 46); g.bezierCurveTo(cx - 18, b.y + 30, cx - 8, b.y + 22, cx, b.y + 20); g.bezierCurveTo(cx + 8, b.y + 22, cx + 18, b.y + 30, cx + 18, b.y + 46); g.lineTo(cx + 18, b.y + b.h - 2); g.closePath(); g.globalAlpha = 0.95; g.fill(); g.globalAlpha = 1;
+    g.fillStyle = tint(c); g.beginPath(); g.moveTo(cx - 18, b.y + b.h - 2); g.lineTo(cx - 18, b.y + 46); g.bezierCurveTo(cx - 18, b.y + 30, cx - 8, b.y + 22, cx, b.y + 20); g.bezierCurveTo(cx + 8, b.y + 22, cx + 18, b.y + 30, cx + 18, b.y + 46); g.lineTo(cx + 18, b.y + b.h - 2); g.closePath(); g.globalAlpha = 0.95; g.fill(); g.globalAlpha = 1;
     g.beginPath(); g.ellipse(cx, b.y + 30, 7, 9, 0, 0, Math.PI * 2); g.fillStyle = '#16212e'; g.fill();
     line(g, cx - 18, b.y + 60, cx + 18, b.y + 60, '#e0457a', 2);
   },
@@ -2342,7 +2352,7 @@ T.bigsuv = {
 };
 T.kinderbus = {
   name: '유치원버스', W: 58, fixed: ['#ffc928', '#ff8fb8', '#7cdb6a'], draw: (g, W, c) => {
-    passenger(g, W, c, { hood: 16, ws: 16, roof: 86, rear: 10, r: 16, ax2: 0.18, ax1: 0.82, roofColor: '#ffffff' });
+    passenger(g, W, c, { hood: 16, ws: 16, roof: 86, rear: 10, r: 16, ax2: 0.18, ax1: 0.82, roofColor: tint(c) });
     // 지붕 위 동물 얼굴 (곰)
     const cx = W / 2, cy = 62;
     for (const s of [-1, 1]) { circle(g, cx + s * 11, cy - 11, 6); g.fillStyle = '#b5762a'; g.fill(); }
@@ -2355,10 +2365,10 @@ T.kinderbus = {
 };
 T.coach = {
   name: '관광버스', W: 62, size: 1.08, draw: (g, W, c) => {
-    bus(g, W, c, { roof: '#f4f6f8' });
+    bus(g, W, c);
     // 옆면 물결 무늬
     g.save(); rr(g, 0, 2, W, VEH_LEN - 4, 9); g.clip();
-    g.fillStyle = shade(c, 0.25);
+    g.fillStyle = '#f4f6f8';
     g.beginPath(); g.moveTo(0, 30); g.quadraticCurveTo(W * 0.5, 50, W, 30); g.lineTo(W, 38); g.quadraticCurveTo(W * 0.5, 58, 0, 38); g.closePath(); g.fill();
     g.restore();
     rr(g, W / 2 - 12, 10, 24, 10, 3); g.fillStyle = '#c9d2dc'; g.fill();   // 지붕 에어컨
@@ -2368,8 +2378,8 @@ T.motorhome = {
   name: '모터홈', W: 64, size: 1.05, draw: (g, W, c) => {
     const H = VEH_LEN;
     wheels(g, W, [H * 0.18, H * 0.3, H * 0.82], { tw: 9, tl: 20 });
-    paint(g, 1, 2, W - 2, H - 34, 10, '#f4f1e1', { shadow: true });
-    g.save(); rr(g, 1, 2, W - 2, H - 34, 10); g.clip(); g.fillStyle = c; g.fillRect(0, 70, W, 8); g.fillRect(0, 82, W, 3); g.restore();
+    paint(g, 1, 2, W - 2, H - 34, 10, c, { shadow: true });
+    g.save(); rr(g, 1, 2, W - 2, H - 34, 10); g.clip(); g.fillStyle = '#f4f1e1'; g.fillRect(0, 70, W, 8); g.fillRect(0, 82, W, 3); g.restore();
     glass(g, () => rr(g, 12, 14, 18, 14, 3), 12, 14, 18, 14);
     glass(g, () => rr(g, W - 30, 40, 18, 14, 3), W - 30, 40, 18, 14);
     rr(g, 10, 50, 22, 14, 2); g.fillStyle = '#16212e'; g.fill();      // 태양광 패널
@@ -2446,8 +2456,8 @@ T.patrolship = {
 T.train = {
   name: '전철', W: 56, fixed: ['#2f9e57', '#1e63d0', '#ffb300'], size: 1.05, draw: (g, W, c) => {
     const H = VEH_LEN;
-    paint(g, 2, 2, W - 4, H - 4, 10, '#e8ebef', { shadow: true, metal: true, rf: 22 });
-    g.save(); rr2(g, 2, 2, W - 4, H - 4, 10, 22); g.clip(); g.fillStyle = c; g.fillRect(0, 2, 5, H); g.fillRect(W - 5, 2, 5, H); g.restore();
+    paint(g, 2, 2, W - 4, H - 4, 10, c, { shadow: true, metal: true, rf: 22 });
+    g.save(); rr2(g, 2, 2, W - 4, H - 4, 10, 22); g.clip(); g.fillStyle = '#f4f6f8'; g.fillRect(4, 2, 3, H); g.fillRect(W - 7, 2, 3, H); g.restore();
     glass(g, () => rr2(g, 8, H - 22, W - 16, 14, 2, 10), 8, H - 22, W - 16, 14);
     for (let y = 16; y < H - 30; y += 22) { rr(g, W / 2 - 9, y, 18, 10, 2); g.fillStyle = '#b8c0ca'; g.fill(); }
     // 팬터그래프
@@ -2873,11 +2883,11 @@ T.moonbuggy = {
     const H = VEH_LEN;
     tire(g, -3, 14, 15, 32); tire(g, W - 12, 14, 15, 32);
     tire(g, -3, 94, 15, 32); tire(g, W - 12, 94, 15, 32);
-    rr(g, 10, 16, W - 20, 108, 10); g.fillStyle = 'rgba(0,0,0,0.3)'; g.fill();
+    rr(g, 10, 16, W - 20, 108, 10); g.fillStyle = c; g.fill();
     g.strokeStyle = '#c9ced6'; g.lineWidth = 3.5; g.lineJoin = 'round';
     g.beginPath(); g.moveTo(12, 124); g.lineTo(10, 30); g.lineTo(W - 10, 30); g.lineTo(W - 12, 124); g.closePath(); g.stroke();
     // 색 판 + 우주인 두 명 (헬멧)
-    rr(g, 14, 40, W - 28, 20, 4); g.fillStyle = c; g.fill();
+    rr(g, 14, 40, W - 28, 20, 4); g.fillStyle = shade(c, -0.25); g.fill();
     for (const x of [W * 0.32, W * 0.68]) {
       circle(g, x, 80, 10); g.fillStyle = '#f4f6f8'; g.fill(); g.strokeStyle = '#9aa3ad'; g.lineWidth = 1; g.stroke();
       circle(g, x, 82, 6.5); g.fillStyle = '#e8a33a'; g.fill();
@@ -3036,7 +3046,7 @@ for (const [type, def] of Object.entries(T)) {
     if (type === 'container') opts.box = ['#1e63d0', '#e53935', '#2e7d32', '#fb8c00', '#8e24aa'][i % 5];
     if (type === 'pickup') opts.cargo = i % 2 === 0;
     if (type === 'convertible') opts.seat = ['#c9a77c', '#3b3b3b', '#e8e2d6', '#8b2b2b'][i % 4];
-    if (type === 'truck') { opts.label = ['택배', '이사', '우유', '과일', '꽃배달'][i % 5]; opts.box = '#f2f3f5'; }
+    if (type === 'truck') opts.label = ['택배', '이사', '우유', '과일', '꽃배달'][i % 5];
     const name = def.fixed && def.fixed.length === 1 ? def.name : `${cname} ${def.name}`.trim();
     CATALOG.push({ id: `${type}:${i}`, type, color: hex, opts, name, rare: false });
   });
