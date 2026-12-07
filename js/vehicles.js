@@ -3004,7 +3004,7 @@ export const BUNDLES = [
   { id: 'travel', name: '떠나자! 여행 탈것', types: ['superSUV', 'boxsuv', 'minijeep', 'bigsuv', 'coach', 'motorhome', 'kitchentrailer', 'campervan', 'camper'] },
   { id: 'sky', name: '하늘·바다·철길', types: ['heli', 'jet', 'patrolship', 'train', 'locomotive', 'tram', 'minitrain', 'coastguard', 'shinkansen', 'airliner', 'doctorheli'] },
   { id: 'air', name: '슝슝 하늘 비행단', types: ['bluejet', 'fighter', 'airliner', 'doctorheli', 'heli', 'jet'] },
-  { id: 'army', name: '든든한 군용차', types: ['tank', 'combatvehicle', 'armored', 'armytruck', 'humvee', 'recovery', 'fighter'] },
+  { id: 'army2', name: '든든한 군용차', types: ['tank', 'combatvehicle', 'armored', 'armytruck', 'humvee', 'recovery', 'fighter'] },
   { id: 'gp', name: '그랑프리 레이싱', types: ['silhouette', 'lemans', 'sixwheel', 'raceteam', 'mini4wd', 'f1', 'kart', 'supercar2', 'rally'] },
   { id: 'road', name: '안전한 도로 지킴이', types: ['safetycar', 'signcar', 'mountainrescue', 'roadservice', 'roadpatrol', 'roadsafety', 'tow', 'racecontrol'] },
   { id: 'sports', name: '추억의 스포츠카', types: ['popup', 'classicmini', 'steeltruck', 'silhouette', 'vintage', 'roadster', 'beetle', 'hotrod', 'muscle'] },
@@ -3091,6 +3091,40 @@ export function randomVehicles(n, group = 'all', rare = 0.04) {
     out.push(v.id);
   }
   return out;
+}
+
+/**
+ * 장난감 통 채우기용: 꾸러미 차종을 골고루 (모든 차종이 한 번씩 나온 뒤에 반복)
+ * + 약 4분의 1은 다른 꾸러미에서 온 '손님 차' (서로 다른 차종)
+ */
+export function boxVehicles(n, group, rare = 0.05) {
+  const bundle = BUNDLES.find(b => b.id === group);
+  if (!bundle || bundle.types === 'all') return randomVehicles(n, group, rare);
+  if (bundle.rare) rare = bundle.rare;
+  const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  const own = bundle.types.filter(t => T[t]);
+  const nGuest = Math.round(n * 0.25);
+  const guests = shuffle(Object.keys(T).filter(t => !own.includes(t))).slice(0, nGuest);
+  const core = [];
+  while (core.length < n - guests.length) {
+    const round = shuffle(own.slice());
+    if (core.length && round[0] === core[core.length - 1] && round.length > 1) round.push(round.shift());
+    core.push(...round);
+  }
+  core.length = n - guests.length;
+  // 손님 차를 고르게 끼워 넣기
+  const types = core.slice();
+  guests.forEach((t, k) => types.splice(Math.min(types.length, Math.round((k + 0.5) * n / guests.length)), 0, t));
+  return types.slice(0, n).map(t => {
+    const vs = BY_TYPE[t];
+    if (Math.random() < rare && vs.gold) return vs.gold.id;
+    return vs.list[Math.floor(Math.random() * vs.list.length)].id;
+  });
+}
+const BY_TYPE = {};
+for (const v of CATALOG) {
+  const e = BY_TYPE[v.type] ??= { list: [], gold: null };
+  if (v.rare) e.gold = v; else e.list.push(v);
 }
 
 export function randomVehicle(group = 'all') { return randomVehicles(1, group, 0.03)[0]; }

@@ -1,8 +1,8 @@
 import { Container, Sprite, Graphics, Rectangle } from 'pixi.js';
 import { Scene } from './scene.js';
-import { DW, DH, state, save } from '../config.js';
+import { DW, DH, state, save, load } from '../config.js';
 import { THEMES, TEX, bakeToyBox, bakePanel, bakeGift } from '../art.js';
-import { randomVehicles, vehicleInfo, BUNDLES, engineKind, hornKind, prebake } from '../vehicles.js';
+import { randomVehicles, boxVehicles, vehicleInfo, BUNDLES, engineKind, hornKind, prebake } from '../vehicles.js';
 import { CHAR_GROUPS, LANGS } from '../data.js';
 import { buildLayout, GLYPH_S, roadPoint, roadLength } from '../strokes.js';
 import { bakeParkingLot } from '../lot.js';
@@ -191,14 +191,12 @@ export class GameScene extends Scene {
     const box = new Sprite(tex); box.position.set(BOX.x - m, BOX.y - m);
     this.layers.box.addChild(box);
 
-    const plate = new Sprite(bakePanel(150, 40, { r: 20, top: '#fff3d6', bottom: '#f2d6a2', border: '#8a542e', borderW: 3,
-      shadow: 0.3, shadowY: 3, blur: 6, gloss: 0.5 }).tex);
-    plate.anchor.set(0.5);
-    plate.position.set(BOX.x + BOX.w / 2, BOX.y + 2);
-    this.layers.box.addChild(plate);
-    const pt = label('장난감 통', 24, 0x6b3f22, { shadow: false });
-    pt.position.set(plate.x, plate.y);
-    this.layers.box.addChild(pt);
+    // 통 위 이름표 자리: 누르면 다른 선물 상자로 바꾸기
+    this.giftBtn = new Button(this.world.tweens, {
+      w: 180, h: 48, r: 24, text: '🎁 다른 선물', size: 23, colors: BTN.pink, border: 'rgba(255,240,210,0.9)',
+      onTap: () => this._changeGift(),
+    });
+    this.giftBtn.position.set(BOX.x + BOX.w / 2, BOX.y + 2);
 
     // 남은 자동차 수
     const cp = new Sprite(bakePanel(176, 40, { r: 20, top: '#3b2414', bottom: '#2a170b', border: '#f2d6a2', borderW: 2.5,
@@ -224,6 +222,7 @@ export class GameScene extends Scene {
     this._updateBoxCount();
 
     this._makeHandle();
+    this.layers.box.addChild(this.giftBtn);
     if (this.params.keepBox && state.boxTheme) this._fillBox(state.boxTheme, 300);
     else this._boxPicker();
   }
@@ -232,7 +231,8 @@ export class GameScene extends Scene {
 
   _fillBox(theme, delay = 0) {
     state.boxTheme = theme;
-    this.stock = randomVehicles(this._stockSize(), theme, 0.05);
+    const need = Math.max(this.boxSlots.length, this._stockSize() - (this.filled || 0));
+    this.stock = boxVehicles(need, theme, 0.05);
     prebake(this.stock);
     this._updateBoxCount();
     this.boxSlots.forEach((bs, i) => this.wait(delay + i * 70).then(() => this._popInto(bs)));
@@ -284,6 +284,22 @@ export class GameScene extends Scene {
     this.tw(c, { y: y - 30, alpha: 0 }, { duration: 600, delay: 1500 }).done.then(() => !c.destroyed && c.destroy({ children: true }));
   }
 
+  /** 통에 남은 차를 비우고 선물 상자를 다시 고르기 (세워 둔 차와 바닥의 차는 그대로) */
+  _changeGift() {
+    if (this.won || this.picking || this.held || this.world.busy) return;
+    sfx.click();
+    this.boxSlots.forEach(bs => {
+      const car = bs.car;
+      if (!car) return;
+      bs.car = null;
+      this.tw(car.scale, { x: 0.2, y: 0.2 }, { duration: 220 });
+      this.tw(car, { alpha: 0 }, { duration: 220 }).done.then(() => !car.destroyed && car.destroy({ children: true }));
+    });
+    this.stock = [];
+    this._updateBoxCount();
+    this.wait(250).then(() => !this.dead && this._boxPicker());
+  }
+
   // ── 시작할 때 선물 상자 고르기 ──
   _boxPicker() {
     this.picking = true;
@@ -308,12 +324,15 @@ export class GameScene extends Scene {
       ['#ff9f2e', '#3e8bff'], ['#00b8d9', '#ff5c7a'], ['#ff6fb5', '#ffffff'], ['#6d4cff', '#7cf0c8'],
       ['#e8483f', '#ffffff'], ['#1fbf9f', '#ffe066'], ['#ffb02e', '#ff5c7a'], ['#4a7dff', '#ffb6e0']];
     const N = 10;
-    const pool = BUNDLES.filter(b => !b.special);
-    for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
-    const picks = pool.slice(0, N);
-    // 고른 장소에 어울리는 꾸러미는 늘 하나 들어 있게
+    // 최근에 연 꾸러미는 뒤로 미뤄서, 아직 안 열어 본 꾸러미가 먼저 나오게
+    const recent = load('hangulCar.recentBundles', []);
+    const mix = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+    const all = BUNDLES.filter(b => !b.special);
+    const pool = [...mix(all.filter(b => !recent.includes(b.id))), ...mix(all.filter(b => recent.includes(b.id)))];
+    const picks = mix(pool.slice(0, N));
+    // 고른 장소에 어울리는 꾸러미: 최근에 열지 않았을 때만 하나 넣어 줌
     const pb = placeOf(state.place).bundle;
-    if (pb && !picks.some(b => b.id === pb)) picks[Math.floor(Math.random() * N)] = BUNDLES.find(b => b.id === pb);
+    if (pb && !recent.includes(pb) && !picks.some(b => b.id === pb)) picks[Math.floor(Math.random() * N)] = BUNDLES.find(b => b.id === pb);
     if (Math.random() < 0.2) {
       const gi = picks.findIndex(b => b.id !== pb);
       picks[gi >= 0 ? gi : 0] = BUNDLES.find(b => b.id === 'gold');
@@ -362,6 +381,7 @@ export class GameScene extends Scene {
 
   async _openGift(c, gifts, i, bx, sp, q, glow, title) {
     sfx.click();
+    if (!bx.gold) save('hangulCar.recentBundles', [bx.theme, ...load('hangulCar.recentBundles', []).filter(x => x !== bx.theme)].slice(0, 5));
     gifts.forEach((g, k) => { if (k !== i) this.tw(g, { alpha: 0 }, { duration: 250 }); });
     this.tw(title, { alpha: 0 }, { duration: 200 });
     const g = gifts[i];
