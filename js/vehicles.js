@@ -649,11 +649,11 @@ T.dump = {
   name: '덤프트럭', W: 62, draw: (g, W, c) => {
     const H = VEH_LEN;
     wheels(g, W, [H * 0.14, H * 0.3, H * 0.8], { tw: 10, tl: 23 });
-    paint(g, 0, 3, W, H - 46, 4, shade(c, -0.15), { shadow: true });
-    rr(g, 5, 8, W - 10, H - 58, 3); g.fillStyle = '#8a6a44'; g.fill();
+    paint(g, 0, 3, W, H - 46, 4, c, { shadow: true });
+    rr(g, 7, 10, W - 14, H - 62, 3); g.fillStyle = '#8a6a44'; g.fill();
     // 모래 더미
     for (let i = 0; i < 26; i++) {
-      const x = 8 + ((i * 37) % (W - 16)), y = 12 + ((i * 53) % (H - 66));
+      const x = 11 + ((i * 37) % (W - 22)), y = 15 + ((i * 53) % (H - 72));
       circle(g, x, y, 3 + (i % 4)); g.fillStyle = i % 3 ? '#c9a46c' : '#b08850'; g.fill();
     }
     for (let x = 3; x < W; x += 9) line(g, x, 4, x, 8, 'rgba(0,0,0,0.3)', 2);
@@ -1024,8 +1024,8 @@ T.carrier = {
   name: '카캐리어', W: 62, draw: (g, W, c) => {
     const H = VEH_LEN;
     wheels(g, W, [H * 0.1, H * 0.24, H * 0.82], { tw: 8, tl: 18 });
-    rr(g, 3, 2, W - 6, H - 40, 4); g.fillStyle = '#6d7178'; g.fill();
-    rr(g, 3, 2, W - 6, H - 40, 4); g.lineWidth = 1.5; g.strokeStyle = '#3d4047'; g.stroke();
+    paint(g, 3, 2, W - 6, H - 40, 4, c, { shadow: true });
+    rr(g, 8, 6, W - 16, H - 48, 3); g.fillStyle = '#6d7178'; g.fill();
     for (let y = 6; y < H - 40; y += 8) line(g, 5, y, W - 5, y, 'rgba(255,255,255,0.15)');
     const minis = ['#e53935', '#1e63d0', '#fdd835'];
     minis.forEach((mc, i) => scaledPassenger(g, 10, 4 + i * 31, 0.21, (W - 20) / 0.21, mc, { tw: 0.01, tl: 0.01 }));
@@ -1036,9 +1036,9 @@ T.logtruck = {
   name: '통나무트럭', W: 62, draw: (g, W, c) => {
     const H = VEH_LEN;
     wheels(g, W, [H * 0.14, H * 0.3, H * 0.8], { tw: 9, tl: 22 });
-    rr(g, 2, 3, W - 4, H - 46, 3); g.fillStyle = '#4a4d54'; g.fill();
+    paint(g, 2, 3, W - 4, H - 46, 3, c, { shadow: true });
     for (let i = 0; i < 5; i++) {
-      const x = 6 + i * (W - 12) / 5, w = (W - 12) / 5 - 1;
+      const x = 8 + i * (W - 16) / 5, w = (W - 16) / 5 - 1;
       rr(g, x, 4, w, H - 50, w / 2);
       const lg = g.createLinearGradient(x, 0, x + w, 0);
       lg.addColorStop(0, '#6b4226'); lg.addColorStop(0.5, '#a06a3e'); lg.addColorStop(1, '#5a3620');
@@ -1047,6 +1047,7 @@ T.logtruck = {
       circle(g, x + w / 2, 8, w / 4); g.lineWidth = 0.8; g.strokeStyle = '#8a5a30'; g.stroke();
     }
     [26, 60].forEach(y => line(g, 2, y, W - 2, y, '#222', 2.5));
+    for (const y of [10, 44, 82]) { rr(g, 1, y, 6, 8, 2); g.fillStyle = shade(c, -0.2); g.fill(); rr(g, W - 7, y, 6, 8, 2); g.fill(); }   // 기둥
     cab(g, W, c, { len: 38, y: H - 42 });
   },
 };
@@ -1054,8 +1055,10 @@ T.container = {
   name: '컨테이너트럭', W: 62, draw: (g, W, c, o) => {
     const H = VEH_LEN;
     wheels(g, W, [H * 0.1, H * 0.24, H * 0.82], { tw: 9, tl: 18 });
-    paint(g, 1, 2, W - 2, H - 42, 2, o.box ?? '#1e63d0', { shadow: true });
+    paint(g, 1, 2, W - 2, H - 42, 2, tint(c, 0.1), { shadow: true });
     for (let x = 6; x < W - 4; x += 5) line(g, x, 4, x, H - 42, 'rgba(0,0,0,0.18)', 1.5);
+    g.fillStyle = '#2b2d33';
+    for (const [x, y] of [[2, 3], [W - 6, 3], [2, H - 47], [W - 6, H - 47]]) g.fillRect(x, y, 4, 4);   // 모서리 쇠붙이
     rr(g, W / 2 - 14, 40, 28, 14, 2); g.fillStyle = 'rgba(255,255,255,0.85)'; g.fill();
     text(g, 'BOX', W / 2, 47.5, 8, '#333');
     cab(g, W, c, { len: 36, y: H - 40 });
@@ -1531,7 +1534,7 @@ T.semi = {
   name: '트레일러', W: 60, size: 1.22, draw: (g, W, c, o) => {
     const H = VEH_LEN;
     wheels(g, W, [H * 0.06, H * 0.14, H * 0.22, H * 0.72, H * 0.86], { tw: 8, tl: 12 });
-    paint(g, 1, 0, W - 2, H - 40, 2, o.box ?? '#f4f6f8', { shadow: true });
+    paint(g, 1, 0, W - 2, H - 40, 2, tint(c, 0.1), { shadow: true });
     for (let y = 8; y < H - 40; y += 10) line(g, 3, y, W - 3, y, 'rgba(0,0,0,0.1)');
     rr(g, W / 2 - 3, H - 42, 6, 6, 2); g.fillStyle = '#222'; g.fill();           // 연결부
     cab(g, W, c, { len: 32, y: H - 34 });
@@ -1720,7 +1723,7 @@ T.minitrain = {
     circle(g, W / 2, 118, 8); g.fillStyle = '#111'; g.fill(); circle(g, W / 2, 118, 5); g.fillStyle = '#333'; g.fill();
     circle(g, W / 2, 100, 4); g.fillStyle = '#ffd24d'; g.fill();
     // 뒤 객차
-    paint(g, 6, 2, W - 12, 42, 6, '#fdd835', { shadow: true });
+    paint(g, 6, 2, W - 12, 42, 6, tint(c, 0.12), { shadow: true });
     seatTop(g, 12, 10, W - 24, 10, '#8b2b2b'); seatTop(g, 12, 26, W - 24, 10, '#8b2b2b');
     line(g, W / 2, 44, W / 2, 50, '#333', 3);
     headlights(g, W, H - 6, { w: 10, h: 4, inset: W / 2 - 5 });
@@ -1799,10 +1802,12 @@ function sprinkle(g, cx, cy, r, n, seed = 1) {
 function flatbed(g, W, c, { bed = '#6b5a48', cabLen = 36 } = {}) {
   const H = VEH_LEN;
   wheels(g, W, [H * 0.14, H * 0.3, H * 0.8], { tw: 9, tl: 22 });
-  paint(g, 2, 3, W - 4, H - 44, 3, bed, { shadow: true });
-  for (let y = 10; y < H - 44; y += 8) line(g, 5, y, W - 5, y, 'rgba(0,0,0,0.18)');
+  // 짐칸 테두리는 차 색, 안쪽 바닥은 짐에 어울리는 색 (아이가 '이 차는 무슨 색'을 짐과 헷갈리지 않게)
+  paint(g, 2, 3, W - 4, H - 44, 3, c, { shadow: true });
+  rr(g, 7, 8, W - 14, H - 54, 2); g.fillStyle = bed; g.fill();
+  for (let y = 14; y < H - 46; y += 8) line(g, 8, y, W - 8, y, 'rgba(0,0,0,0.18)');
   cab(g, W, c, { len: cabLen, y: H - cabLen - 4 });
-  return { x: 4, y: 5, w: W - 8, h: H - 50 };
+  return { x: 7, y: 8, w: W - 14, h: H - 54 };
 }
 
 T.cake = {
@@ -1901,7 +1906,7 @@ T.aquarium = {
 };
 T.bottle = {
   name: '음료병트럭', W: 62, draw: (g, W, c) => {
-    const b = flatbed(g, W, c, { bed: '#3c6fb8' });
+    const b = flatbed(g, W, c, { bed: shade(c, -0.25) });
     const cx = W / 2;
     propShadow(g, () => { rr(g, cx - 17, b.y + 4, 34, b.h - 8, 14); g.fillStyle = '#fff'; g.fill(); });
     // 누워 있는 큰 병 (입구가 뒤쪽)
@@ -1982,9 +1987,10 @@ T.snackwagon = {
 function trailerBase(g, W, c, { deck = '#4a4f57', cabLen = 30 } = {}) {
   const H = VEH_LEN;
   wheels(g, W, [H * 0.08, H * 0.18, H * 0.28, H * 0.84], { tw: 9, tl: 18 });
-  paint(g, 1, 2, W - 2, H - 40, 3, deck, { shadow: true });
+  paint(g, 1, 2, W - 2, H - 40, 3, c, { shadow: true });
+  rr(g, 6, 7, W - 12, H - 50, 2); g.fillStyle = deck; g.fill();
   cab(g, W, c, { len: cabLen, y: H - cabLen - 4 });
-  return { x: 3, y: 4, w: W - 6, h: H - 44 };
+  return { x: 6, y: 7, w: W - 12, h: H - 50 };
 }
 T.wing = {
   name: '윙바디트럭', W: 62, draw: (g, W, c) => {
@@ -2000,7 +2006,7 @@ T.wing = {
 };
 T.roadsafety = {
   name: '도로작업차', W: 60, draw: (g, W, c) => {
-    const b = flatbed(g, W, c, { bed: '#ffd23f' });
+    const b = flatbed(g, W, c, { bed: '#5a5f68' });
     // 화살표 전광판
     rr(g, b.x + 2, b.y + 2, b.w - 4, 34, 3); g.fillStyle = '#16181c'; g.fill();
     g.fillStyle = '#ffb300';
@@ -2023,13 +2029,14 @@ T.sprinkler = {
     const H = VEH_LEN;
     wheels(g, W, [H * 0.14, H * 0.3, H * 0.8], { tw: 9, tl: 22 });
     // 둥근 물탱크 (위에서 보면 긴 원통)
-    paint(g, 3, 4, W - 6, H - 48, (W - 6) / 2, '#2f86d6', { shadow: true, metal: true });
+    paint(g, 3, 4, W - 6, H - 48, (W - 6) / 2, c, { shadow: true, metal: true });
     circle(g, W / 2, 30, 6); g.fillStyle = '#c9d2dc'; g.fill(); g.strokeStyle = '#555'; g.lineWidth = 1; g.stroke();
     for (const y of [16, 50, 80]) line(g, 5, y, W - 5, y, 'rgba(0,0,0,0.2)', 1.5);
     // 뒤쪽 물 뿌림
     g.fillStyle = 'rgba(160,215,255,0.55)';
     g.beginPath(); g.moveTo(10, 3); g.quadraticCurveTo(W / 2, -10, W - 10, 3); g.lineTo(W - 16, 5); g.quadraticCurveTo(W / 2, -2, 16, 5); g.closePath(); g.fill();
-    text(g, '물', W / 2, 64, 10, '#ffffff');
+    circle(g, W / 2, 64, 9); g.fillStyle = '#ffffff'; g.fill();
+    text(g, '물', W / 2, 64.5, 10, '#2f86d6');
     cab(g, W, c, { len: 38, y: H - 42 });
   },
 };
@@ -2787,7 +2794,7 @@ T.icetrailer = {
 
 // ── 우주 탈것 (우주 기지 테마) ─────────────────────────────
 T.moonrover = {
-  name: '달 탐사차', W: 66, size: 1.04, fixed: ['#e9edf2', '#ffd23f'], draw: (g, W, c) => {
+  name: '달 탐사차', W: 66, size: 1.04, fixed: ['#f4f6f8', '#ffd23f'], draw: (g, W, c) => {
     const H = VEH_LEN;
     // 바퀴 6개 (철망 바퀴)
     for (const y of [24, 70, 116]) for (const x of [-3, W - 11]) {
@@ -2799,10 +2806,9 @@ T.moonrover = {
     for (const y of [24, 70, 116]) { line(g, 10, y, 20, y, '#7d8794', 3); line(g, W - 10, y, W - 20, y, '#7d8794', 3); }
     paint(g, 12, 10, W - 24, H - 22, 10, c, { shadow: true, metal: true });
     // 태양광 판
-    rr(g, 15, 14, W - 30, 54, 4); g.fillStyle = '#20407c'; g.fill();
-    g.strokeStyle = 'rgba(160,200,255,0.55)'; g.lineWidth = 0.8;
-    for (let x = 15; x < W - 15; x += 9) line(g, x, 14, x, 68, 'rgba(160,200,255,0.55)', 0.8);
-    for (let y = 14; y < 68; y += 9) line(g, 15, y, W - 15, y, 'rgba(160,200,255,0.55)', 0.8);
+    rr(g, 18, 16, W - 36, 38, 4); g.fillStyle = '#20407c'; g.fill();
+    for (let x = 18; x < W - 18; x += 9) line(g, x, 16, x, 54, 'rgba(160,200,255,0.55)', 0.8);
+    for (let y = 16; y < 54; y += 9) line(g, 18, y, W - 18, y, 'rgba(160,200,255,0.55)', 0.8);
     // 안테나 접시
     circle(g, W * 0.3, 86, 9); g.fillStyle = '#f4f6f8'; g.fill(); g.strokeStyle = '#9aa3ad'; g.lineWidth = 1.2; g.stroke();
     circle(g, W * 0.3, 86, 2.5); g.fillStyle = '#e53935'; g.fill();
@@ -3430,10 +3436,8 @@ for (const [type, def] of Object.entries(T)) {
     if (type === 'f1' || type === 'rally' || type === 'supercar2' || type === 'silhouette' || type === 'lemans') opts.num = (i * 7) % 99 + 1;
     if (type === 'supercar2' || type === 'hyper') { opts.stripe = STRIPES[i % STRIPES.length]; if (opts.stripe === hex) opts.stripe = '#111111'; }
     if (type === 'crewcab') opts.cargo = i % 2 === 1;
-    if (type === 'semi') opts.box = ['#f4f6f8', '#e53935', '#1e63d0', '#2e7d32', '#fdd835'][i % 5];
     if (type === 'muscle') opts.stripe = ['#ffffff', '#111111'][i % 2];
     if (type === 'scooter') opts.box = i % 2 === 0;
-    if (type === 'container') opts.box = ['#1e63d0', '#e53935', '#2e7d32', '#fb8c00', '#8e24aa'][i % 5];
     if (type === 'pickup') opts.cargo = i % 2 === 0;
     if (type === 'convertible') opts.seat = ['#c9a77c', '#3b3b3b', '#e8e2d6', '#8b2b2b'][i % 4];
     if (type === 'truck') opts.label = ['택배', '이사', '우유', '과일', '꽃배달'][i % 5];
