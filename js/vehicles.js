@@ -3590,25 +3590,36 @@ export function boxVehicles(n, group, rare = 0.05) {
   if (!bundle || bundle.types === 'all') return randomVehicles(n, group, rare);
   if (bundle.rare) rare = bundle.rare;
   const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
-  const own = bundle.types.filter(t => T[t]);
-  const nGuest = Math.round(n * 0.25);
-  const guests = shuffle(Object.keys(T).filter(t => !own.includes(t))).slice(0, nGuest);
-  const core = [];
-  while (core.length < n - guests.length) {
-    const round = shuffle(own.slice());
-    if (core.length && round[0] === core[core.length - 1] && round.length > 1) round.push(round.shift());
-    core.push(...round);
+  const own = [...new Set(bundle.types.filter(t => T[t]))];
+  // 비슷한 차: 이 꾸러미 차들과 다른 꾸러미에서 자주 함께 묶이는 차종
+  const score = {};
+  for (const b of BUNDLES) {
+    if (b === bundle || b.types === 'all') continue;
+    const ov = b.types.filter(t => own.includes(t)).length;
+    if (!ov) continue;
+    for (const t of b.types) if (T[t] && !own.includes(t)) score[t] = (score[t] || 0) + ov / b.types.length;
   }
-  core.length = n - guests.length;
-  // 손님 차를 고르게 끼워 넣기
-  const types = core.slice();
-  guests.forEach((t, k) => types.splice(Math.min(types.length, Math.round((k + 0.5) * n / guests.length)), 0, t));
-  return types.slice(0, n).map(t => {
+  const related = Object.keys(score).sort((a, b) => score[b] - score[a] + (Math.random() - 0.5) * 0.15)
+    .slice(0, Math.max(0, POOL_RELATED - own.length));
+  const used = new Set([...own, ...related]);
+  const guests = shuffle(Object.keys(T).filter(t => !used.has(t))).slice(0, Math.max(POOL_GUEST, POOL_MIN - used.size));
+  // 순서: 고유 차종·비슷한 차·손님 차를 비율대로 섞고, 모두 한 번씩 나온 뒤에야 반복
+  const lists = [shuffle(own.slice()), shuffle(related), guests];
+  const total = lists.reduce((a, l) => a + l.length, 0);
+  const seq = [], idx = [0, 0, 0];
+  for (let k = 0; k < total; k++) {
+    let best = 0, bv = -1;
+    lists.forEach((l, i) => { if (idx[i] < l.length) { const v = (l.length - idx[i]) / l.length; if (v > bv) { bv = v; best = i; } } });
+    seq.push(lists[best][idx[best]++]);
+  }
+  while (seq.length < n) seq.push(...shuffle(own.slice()));
+  return seq.slice(0, n).map(t => {
     const vs = BY_TYPE[t];
     if (Math.random() < rare && vs.gold) return vs.gold.id;
     return vs.list[Math.floor(Math.random() * vs.list.length)].id;
   });
 }
+const POOL_RELATED = 24, POOL_GUEST = 6, POOL_MIN = 32;   // 선물 하나에 최소 32종
 const BY_TYPE = {};
 for (const v of CATALOG) {
   const e = BY_TYPE[v.type] ??= { list: [], gold: null };

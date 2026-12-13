@@ -231,7 +231,8 @@ export class GameScene extends Scene {
 
   _fillBox(theme, delay = 0) {
     state.boxTheme = theme;
-    const need = Math.max(this.boxSlots.length, this._stockSize() - (this.filled || 0));
+    // 넉넉히 채워서 여러 종류가 차례로 나오게 (선물 하나 = 30종 이상)
+    const need = Math.max(32, this.boxSlots.length, this._stockSize() - (this.filled || 0));
     this.stock = boxVehicles(need, theme, 0.05);
     prebake(this.stock);
     this._updateBoxCount();
