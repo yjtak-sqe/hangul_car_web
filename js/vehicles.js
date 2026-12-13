@@ -3350,6 +3350,100 @@ T.tricycle = {
 };
 
 
+// ── 2026-12 추가: 고급 슈퍼카 (특정 회사 디자인·로고 없이 분위기만) ──────────
+T.wedge = {
+  name: '쐐기 슈퍼카', W: 70, size: 0.98, draw: (g, W, c) => {
+    const p = passenger(g, W, c, { hood: 50, ws: 24, roof: 14, rear: 30, r: 9, rf: 12, rt: 7, tw: 12, tl: 30, metal: true, rim: true,
+      noGrille: true, bpillar: false, antenna: false, gi: 9, ri: 16, lamp: { w: 16, h: 3, inset: 5, color: '#e8f4ff' } });
+    // 보닛의 각진 공기 구멍
+    g.fillStyle = 'rgba(0,0,0,0.55)';
+    for (const s of [-1, 1]) { g.beginPath(); g.moveTo(W / 2 + s * 6, 104); g.lineTo(W / 2 + s * 20, 100); g.lineTo(W / 2 + s * 18, 112); g.lineTo(W / 2 + s * 8, 114); g.closePath(); g.fill(); }
+    // 옆구리 큰 흡입구 (Y자)
+    for (const s of [0, 1]) {
+      const x = s ? W - 3 : 3, d = s ? -1 : 1;
+      g.beginPath(); g.moveTo(x, 30); g.lineTo(x + d * 10, 40); g.lineTo(x + d * 4, 58); g.lineTo(x, 58); g.closePath(); g.fillStyle = '#111'; g.fill();
+    }
+    // 엔진 덮개 육각 무늬
+    g.strokeStyle = 'rgba(0,0,0,0.45)'; g.lineWidth = 1.2;
+    for (let i = 0; i < 3; i++) for (let j = 0; j < 2; j++) {
+      const cx = W / 2 - 12 + i * 12, cy = 16 + j * 10 + (i % 2) * 5;
+      g.beginPath(); for (let k = 0; k < 6; k++) g.lineTo(cx + Math.cos(k * Math.PI / 3) * 5, cy + Math.sin(k * Math.PI / 3) * 5); g.closePath(); g.stroke();
+    }
+    // 육각형 뒤 램프 + 뒷날개
+    for (const x of [7, W - 19]) { g.beginPath(); g.moveTo(x, 5); g.lineTo(x + 12, 5); g.lineTo(x + 9, 9); g.lineTo(x + 3, 9); g.closePath(); g.fillStyle = '#ff2a2a'; g.fill(); }
+    rr(g, 2, 2, W - 4, 4, 2); g.fillStyle = shade(c, -0.5); g.fill();
+    void p;
+  },
+};
+T.midship = {
+  name: '미드십 슈퍼카', W: 66, size: 0.95, draw: (g, W, c) => {
+    passenger(g, W, c, { hood: 40, ws: 18, roof: 18, rear: 34, r: 18, rf: 26, rt: 16, tw: 11, tl: 28, metal: true, rim: true,
+      bpillar: false, antenna: false, gi: 8, ri: 15, lamp: { w: 13, h: 5, inset: 5 } });
+    // 엔진이 보이는 뒤 유리 (가로 줄)
+    rr(g, 14, 12, W - 28, 28, 6); g.fillStyle = '#16181c'; g.fill();
+    for (let y = 16; y < 38; y += 4) line(g, 16, y, W - 16, y, 'rgba(255,255,255,0.18)', 1.2);
+    // 둥근 쌍둥이 뒤 램프
+    for (const x of [9, 17, W - 17, W - 9]) { circle(g, x, 7, 3.2); g.fillStyle = '#ff2a2a'; g.fill(); circle(g, x, 7, 1.4); g.fillStyle = '#ffb3b3'; g.fill(); }
+    // 옆구리 둥근 공기 구멍
+    for (const s of [0, 1]) { g.beginPath(); g.ellipse(s ? W - 3 : 3, 48, 4, 11, 0, 0, Math.PI * 2); g.fillStyle = '#111'; g.fill(); }
+    // 보닛 가운데 굵은 줄 두 개
+    for (const dx of [-5, 3]) { rr(g, W / 2 + dx, 96, 2.5, 34, 1); g.fillStyle = 'rgba(255,255,255,0.55)'; g.fill(); }
+  },
+};
+T.grandtourer = {
+  name: '그랜드 투어러', W: 64, size: 1.0, draw: (g, W, c) => {
+    passenger(g, W, c, { hood: 54, ws: 18, roof: 28, rear: 16, r: 20, rf: 24, rt: 18, tw: 10, tl: 26, metal: true, rim: true,
+      noGrille: true, bpillar: false, gi: 7, ri: 14, lamp: { w: 12, h: 5, inset: 6 } });
+    // 크고 우아한 앞 그릴
+    g.beginPath(); g.moveTo(W / 2 - 14, 129); g.quadraticCurveTo(W / 2, 125, W / 2 + 14, 129); g.lineTo(W / 2 + 11, 135); g.quadraticCurveTo(W / 2, 137, W / 2 - 11, 135); g.closePath();
+    g.fillStyle = '#15171b'; g.fill();
+    for (let x = W / 2 - 11; x < W / 2 + 12; x += 3) line(g, x, 128, x, 135, 'rgba(200,205,215,0.5)', 0.8);
+    // 보닛 공기 구멍 두 줄
+    for (const s of [-1, 1]) rr(g, W / 2 + s * 10 - 3, 92, 6, 18, 3), g.fillStyle = 'rgba(0,0,0,0.45)', g.fill();
+    // 앞바퀴 뒤 은색 장식
+    for (const x of [1, W - 5]) for (let k = 0; k < 3; k++) { rr(g, x, 84 + k * 4, 4, 2, 1); g.fillStyle = '#d8dde3'; g.fill(); }
+    // 가는 뒤 램프 띠
+    rr(g, 6, 4, W - 12, 3, 1.5); g.fillStyle = '#ff3b30'; g.fill();
+  },
+};
+T.gullwing = {
+  name: '갈매기문 스포츠카', W: 58, size: 0.94, draw: (g, W, c) => {
+    const p = passenger(g, W, c, { hood: 44, ws: 18, roof: 30, rear: 20, r: 18, rf: 22, tw: 10, tl: 26, metal: true, rim: true,
+      bpillar: false, antenna: false, ri: 14 });
+    // 하늘로 열린 문 (위에서 보면 지붕 양옆으로 펼친 날개)
+    for (const s of [0, 1]) {
+      g.save(); g.shadowColor = 'rgba(0,0,0,0.45)'; g.shadowBlur = 5; g.shadowOffsetY = 3;
+      g.beginPath();
+      if (!s) { g.moveTo(14, p.yRoof); g.lineTo(-9, p.yRoof + 4); g.lineTo(-9, p.yWs + 2); g.lineTo(14, p.yWs); }
+      else { g.moveTo(W - 14, p.yRoof); g.lineTo(W + 9, p.yRoof + 4); g.lineTo(W + 9, p.yWs + 2); g.lineTo(W - 14, p.yWs); }
+      g.closePath(); g.fillStyle = shade(c, 0.08); g.fill(); g.restore();
+      glass(g, () => { g.beginPath(); const x0 = s ? W - 10 : 10, x1 = s ? W + 6 : -6; g.moveTo(x0, p.yRoof + 3); g.lineTo(x1, p.yRoof + 6); g.lineTo(x1, p.yWs - 1); g.lineTo(x0, p.yWs - 2); g.closePath(); }, s ? W - 10 : -6, p.yRoof, 16, p.yWs - p.yRoof);
+    }
+  },
+};
+T.spider = {
+  name: '스파이더 슈퍼카', W: 62, size: 0.92, draw: (g, W, c, o) => {
+    passenger(g, W, c, { hood: 46, ws: 8, roof: 28, rear: 0, open: true, rearSeat: false, r: 18, rf: 24, tw: 11, tl: 28, metal: true, rim: true, seat: o.seat ?? '#1d1d1f' });
+    // 좌석 뒤로 볼록 솟은 덮개 두 개 + 엔진 덮개 줄
+    for (const x of [W * 0.29, W * 0.71]) {
+      g.save(); g.shadowColor = 'rgba(0,0,0,0.4)'; g.shadowBlur = 4; g.shadowOffsetY = 2;
+      g.beginPath(); g.ellipse(x, 40, 8, 14, 0, 0, Math.PI * 2); g.fillStyle = shade(c, 0.12); g.fill(); g.restore();
+    }
+    for (let y = 14; y < 30; y += 4) line(g, W / 2 - 7, y, W / 2 + 7, y, 'rgba(0,0,0,0.45)', 1.5);
+    rr(g, 0, 4, W, 5, 2); g.fillStyle = shade(c, -0.5); g.fill();                       // 뒷날개
+  },
+};
+T.luxsuv = {
+  name: '럭셔리 SUV', W: 68, size: 1.02, draw: (g, W, c) => {
+    passenger(g, W, c, { hood: 40, ws: 18, roof: 46, rear: 10, r: 14, rf: 16, rt: 12, tw: 11, tl: 27, metal: true, rim: true,
+      panorama: true, antenna: false, ri: 13, lamp: { w: 16, h: 3.5, inset: 5, color: '#e8f4ff' } });
+    // 각진 보닛 주름
+    for (const s of [-1, 1]) line(g, W / 2 + s * 8, 98, W / 2 + s * 14, 130, 'rgba(0,0,0,0.3)', 1.4);
+    for (const x of [2, W - 6]) { rr(g, x, 24, 4, 76, 2); g.fillStyle = shade(c, -0.45); g.fill(); }   // 옆 발판 장식
+  },
+};
+
+
 const SIZE = { sedan: 0.92, hatch: 0.85, coupe: 0.92, convertible: 0.9, suv: 0.98, jeep: 0.9, pickup: 1.0, van: 1.0, minivan: 0.98,
   wagon: 0.95, limo: 1.12, bubble: 0.72, taxi: 0.92, police: 0.92, ambulance: 1.0, fire: 1.1, ladder: 1.12, bus: 1.12, schoolbus: 1.1,
   minibus: 1.02, truck: 1.06, dump: 1.06, mixer: 1.06, tanker: 1.08, garbage: 1.05, tow: 1.02, crane: 1.12, excavator: 1.04, dozer: 1.0,
@@ -3360,7 +3454,7 @@ for (const [k, v] of Object.entries(SIZE)) if (T[k] && T[k].size == null) T[k].s
 
 // 차종 묶음 (배경 도로 등)
 export const GROUPS = {
-  city: ['villagebus', 'librarybus', 'bloodbus', 'popup', 'classicmini', 'steeltruck', 'superSUV', 'boxsuv', 'minijeep', 'bigsuv', 'kinderbus', 'coach', 'train', 'sedan', 'hatch', 'suv', 'wagon', 'minivan', 'van', 'taxi', 'bus', 'schoolbus', 'minibus', 'bubble', 'limo', 'pickup', 'jeep', 'beetle', 'tram', 'kei', 'smart', 'ev', 'crossover', 'blackcab', 'doubledecker'],
+  city: ['wedge', 'midship', 'grandtourer', 'gullwing', 'spider', 'luxsuv', 'villagebus', 'librarybus', 'bloodbus', 'popup', 'classicmini', 'steeltruck', 'superSUV', 'boxsuv', 'minijeep', 'bigsuv', 'kinderbus', 'coach', 'train', 'sedan', 'hatch', 'suv', 'wagon', 'minivan', 'van', 'taxi', 'bus', 'schoolbus', 'minibus', 'bubble', 'limo', 'pickup', 'jeep', 'beetle', 'tram', 'kei', 'smart', 'ev', 'crossover', 'blackcab', 'doubledecker'],
   work: ['tiller', 'combine', 'riceplanter', 'sprayer', 'recycle', 'safetycar', 'signcar', 'mountainrescue', 'roadservice', 'roadpatrol', 'bigshovel', 'doublearm', 'demolition', 'minicrawler', 'minedump', 'cattle', 'unmarked', 'bigambulance', 'racecontrol', 'disasterjeep', 'mistblower', 'ladybug', 'scrumforce', 'recovery', 'wing', 'roadsafety', 'sprinkler', 'deicer', 'landscaping', 'keitruck', 'concretepump', 'trailerdump', 'lowboy', 'shinkansen', 'police', 'ambulance', 'fire', 'ladder', 'truck', 'dump', 'mixer', 'tanker', 'garbage', 'tow', 'crane', 'excavator', 'dozer', 'forklift', 'tractor', 'roller', 'post', 'container', 'logtruck', 'carrier', 'semi', 'reefer', 'moving', 'milk'],
   fun: ['bungeoppang', 'sweetpotato', 'tteokbokki', 'cottoncandy', 'sailboat', 'yacht', 'fireboat', 'cargoship', 'submarine', 'jetski', 'kickboard', 'tricycle', 'moonrover', 'rocketcar', 'shuttle', 'ufo', 'moonbuggy', 'spacebus', 'rockettruck', 'hovercar', 'fishtruck', 'dinotruck', 'poletrailer', 'icetrailer', 'bluejet', 'airliner', 'doctorheli', 'silhouette', 'lemans', 'sixwheel', 'raceteam', 'mini4wd', 'motorhome', 'kitchentrailer', 'heli', 'jet', 'patrolship', 'locomotive', 'cake', 'donut', 'burger', 'fries', 'aquarium', 'animaltruck', 'fossil', 'snackwagon', 'bottle', 'coupe', 'convertible', 'f1', 'kart', 'icecream', 'camper', 'moto', 'jeep', 'bubble', 'limo', 'pickup', 'muscle', 'rally', 'monster', 'buggy', 'hyper', 'supercar2', 'hotrod', 'vintage', 'roadster'],
 };
@@ -3374,7 +3468,7 @@ export const BUNDLES = [
   { id: 'heavy', name: '힘센 중장비', types: ['loader', 'backhoe', 'bigcrane', 'paver', 'skidsteer', 'drill', 'bucket', 'wrecker', 'excavator', 'dozer'] },
   { id: 'giant', name: '우와! 거대 중장비', types: ['bigshovel', 'doublearm', 'demolition', 'minicrawler', 'minedump', 'concretepump', 'lowboy', 'bigcrane', 'cattle'] },
   { id: 'race', name: '부릉부릉 경주 대회', types: ['f1', 'kart', 'coupe', 'rally', 'muscle', 'monster', 'buggy', 'hyper', 'supercar2', 'hotrod'] },
-  { id: 'super', name: '번쩍번쩍 슈퍼카', types: ['hyper', 'supercar2', 'coupe', 'muscle', 'interceptor', 'roadster', 'ev', 'convertible'] },
+  { id: 'super', name: '번쩍번쩍 슈퍼카', types: ['wedge', 'midship', 'grandtourer', 'gullwing', 'spider', 'luxsuv', 'hyper', 'supercar2', 'coupe', 'muscle', 'interceptor', 'roadster', 'ev', 'convertible'] },
   { id: 'bus', name: '우리 동네 버스', types: ['villagebus', 'librarybus', 'bloodbus', 'kinderbus', 'coach', 'bus', 'schoolbus', 'minibus', 'tram', 'van', 'doubledecker', 'bendybus', 'blackcab', 'minitrain'] },
   { id: 'delivery', name: '영차영차 배달 트럭', types: ['truck', 'container', 'carrier', 'tanker', 'post', 'pickup', 'scooter', 'reefer', 'semi', 'moving', 'bakery', 'gastruck', 'pizza'] },
   { id: 'clean', name: '반짝반짝 깨끗한 마을', types: ['recycle', 'sprayer', 'garbage', 'sweeper', 'snowplow', 'tanker', 'tow', 'post', 'wrecker', 'mower'] },
@@ -3399,7 +3493,7 @@ export const BUNDLES = [
   { id: 'army2', name: '든든한 군용차', types: ['tank', 'combatvehicle', 'armored', 'armytruck', 'humvee', 'recovery', 'fighter'] },
   { id: 'gp', name: '그랑프리 레이싱', types: ['silhouette', 'lemans', 'sixwheel', 'raceteam', 'mini4wd', 'f1', 'kart', 'supercar2', 'rally'] },
   { id: 'road', name: '안전한 도로 지킴이', types: ['safetycar', 'signcar', 'mountainrescue', 'roadservice', 'roadpatrol', 'roadsafety', 'tow', 'racecontrol'] },
-  { id: 'sports', name: '추억의 스포츠카', types: ['popup', 'classicmini', 'steeltruck', 'silhouette', 'vintage', 'roadster', 'beetle', 'hotrod', 'muscle'] },
+  { id: 'sports', name: '추억의 스포츠카', types: ['gullwing', 'spider', 'popup', 'classicmini', 'steeltruck', 'silhouette', 'vintage', 'roadster', 'beetle', 'hotrod', 'muscle'] },
   { id: 'village', name: '우리 농촌 일꾼들', types: ['tiller', 'combine', 'riceplanter', 'sprayer', 'tractor', 'mower', 'milk', 'keitruck', 'cattle', 'logtruck'] },
   { id: 'street', name: '호호 길거리 간식', types: ['bungeoppang', 'sweetpotato', 'tteokbokki', 'cottoncandy', 'icecream', 'snackwagon', 'cargobike', 'tuktuk', 'donut'] },
   { id: 'sea', name: '출항! 바다 친구들', types: ['sailboat', 'yacht', 'fireboat', 'cargoship', 'submarine', 'jetski', 'patrolship', 'coastguard'] },
@@ -3628,7 +3722,7 @@ export function vehicleTexture(id) {
 /** 엔진 소리 종류 */
 const ENGINE_KIND = {
   ev: ['sailboat', 'kickboard', 'tricycle', 'cottoncandy', 'sweetpotato', 'moonrover', 'moonbuggy', 'spacebus', 'hovercar', 'ev', 'smart', 'tram', 'train', 'golfcart', 'steeltruck', 'bubble', 'zamboni', 'tug', 'mini4wd', 'minitrain', 'shinkansen'],
-  sport: ['coupe', 'convertible', 'f1', 'kart', 'muscle', 'rally', 'hyper', 'supercar2', 'hotrod', 'roadster', 'interceptor', 'silhouette', 'lemans', 'sixwheel', 'popup', 'superSUV', 'safetycar', 'buggy'],
+  sport: ['wedge', 'midship', 'grandtourer', 'gullwing', 'spider', 'coupe', 'convertible', 'f1', 'kart', 'muscle', 'rally', 'hyper', 'supercar2', 'hotrod', 'roadster', 'interceptor', 'silhouette', 'lemans', 'sixwheel', 'popup', 'superSUV', 'safetycar', 'buggy'],
   moto: ['tiller', 'riceplanter', 'jetski', 'moto', 'scooter', 'policebike', 'atv', 'snowmobile', 'tuktuk', 'cargobike', 'mower'],
   jet: ['jet', 'airliner', 'fighter', 'bluejet', 'shuttle', 'ufo', 'rocketcar'],
   heli: ['heli', 'doctorheli'],
