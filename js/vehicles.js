@@ -3,6 +3,7 @@
 // 필요할 때 처음 한 번만 Canvas2D로 3배 해상도로 구워 텍스처로 캐시한다.
 import { Texture, CanvasSource } from 'pixi.js';
 import { BUNDLES6 } from './themes6.js';
+import { analyze, makeLayers, schedule } from './stack3d.js';
 
 export const VEH_LEN = 140;
 const M = 12;          // 그림자 여백
@@ -3738,35 +3739,11 @@ const TINY = new Set(['kickboard', 'tricycle', 'moto', 'scooter', 'policebike', 
 const FLAT = new Set(['sailboat', 'yacht', 'fireboat', 'cargoship', 'patrolship', 'coastguard', 'submarine', 'heli', 'doctorheli', 'jet', 'airliner', 'fighter', 'bluejet', 'ufo', 'shuttle']);
 const TALL_RE = /버스|트럭|탑차|소방|구급|트레일러|운반|레미콘|캠핑|크레인|청소|이삿짐|살수|탱크|수거|도서관|헌혈|밴|우체국|택배|냉동|사다리|굴절|모터홈|트랙터|콤바인|덤프|기차|전철|트램|열차/;
 const LAYERS = new Map();
-export function vehicleLayers(id) {
-  let L = LAYERS.get(id);
-  if (L) return L;
-  const v = vehicleInfo(id);
-  const src = vehicleTexture(id).source.resource;
-  const w = src.width, h = src.height;
-  const d = src.getContext('2d').getImageData(0, 0, w, h).data;
-  const body = new Uint8Array(w * h), glass = new Uint8Array(w * h);
-  for (let p = 0; p < w * h; p++) {
-    const r = d[p * 4], g = d[p * 4 + 1], b = d[p * 4 + 2], a = d[p * 4 + 3];
-    if (a > 200) { body[p] = 1; if (r < 90 && g < 110 && b < 140 && b >= r + 4) glass[p] = 1; }
-  }
-  let bx0 = w, bx1 = 0;
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (body[y * w + x]) { if (x < bx0) bx0 = x; if (x > bx1) bx1 = x; }
-  const bw = bx1 - bx0;
-  // 유리가 양옆으로 넓게 걸친 줄 = 실내(지붕) 줄
-  const cab = new Uint8Array(w * h);
-  let cabRows = 0, rows = 0;
-  for (let y = 0; y < h; y++) {
-    let g0 = -1, g1 = -1, any = false;
-    for (let x = 0; x < w; x++) { const q = y * w + x; if (body[q]) any = true; if (glass[q]) { if (g0 < 0) g0 = x; g1 = x; } }
-    if (any) rows++;
-    if (g0 >= 0 && g1 - g0 > bw * 0.45) { cabRows++; for (let x = g0; x <= g1; x++) if (body[y * w + x]) cab[y * w + x] = 1; }
-  }
-  const cabShare = cabRows / Math.max(1, rows);
-  const t = v.type, def = T[t];
+/** 차종·모양으로 높이 정하기 (VEH_LEN 단위) */
+function heightsOf(id, cabShare) {
+  const t = vehicleInfo(id).type, def = T[t];
   const size = def.size ?? SIZE[t] ?? 1;
   const tall = size >= 1.05 || TALL_RE.test(def.name);
-  // 높이 (VEH_LEN 단위): hb = 몸체, hc = 실내·지붕
   let hb, hc;
   if (FLAT.has(t)) { hb = 4; hc = cabShare > 0.05 ? 6 : 0; }
   else if (TINY.has(t)) { hb = 3; hc = 7; }
@@ -3774,23 +3751,23 @@ export function vehicleLayers(id) {
   else if (tall) { if (cabShare > 0.55) { hb = 9; hc = 17; } else { hb = 19; hc = 7; } }
   else { hb = 6; hc = 10; }
   if (cabShare < 0.03) { hb += hc * 0.5; hc = 0; }            // 유리 없는 차(중장비 등)는 몸체만
-  hb *= 1.35; hc *= 1.35;                                        // 화면에서 잘 보이도록 조금 과장
-  const layer = mask => {
-    const c = document.createElement('canvas'); c.width = w; c.height = h;
-    const x = c.getContext('2d'), im = x.createImageData(w, h);
-    for (let p = 0; p < w * h; p++) if (mask(p)) { const k = p * 4; im.data[k] = d[k]; im.data[k + 1] = d[k + 1]; im.data[k + 2] = d[k + 2]; im.data[k + 3] = 255; }
-    x.putImageData(im, 0, 0);
-    return new Texture({ source: new CanvasSource({ resource: c, resolution: RESV }) });
-  };
-  L = {
-    side: layer(p => body[p]),
-    top: hc ? layer(p => body[p] && !cab[p]) : vehicleTexture(id),
-    cabSide: hc ? layer(p => cab[p]) : null,
-    cabTop: hc ? layer(p => cab[p]) : null,
-    hb, hc,
-  };
+  return [hb * 1.35, hc * 1.35];                               // 화면에서 잘 보이도록 조금 과장
+}
+/** 입체 층 그림 (바로 만듦) */
+export function vehicleLayers(id) {
+  let L = LAYERS.get(id);
+  if (L) return L;
+  const an = analyze(vehicleTexture(id).source.resource);
+  const [hb, hc] = heightsOf(id, an.cabShare);
+  L = makeLayers(an, RESV, hb, hc);
   LAYERS.set(id, L);
   return L;
+}
+/** 입체 층 그림 (조금씩 나눠 만들고 다 되면 cb) */
+export function requestVehicleLayers(id, cb) {
+  const L = LAYERS.get(id);
+  if (L) { cb(L); return; }
+  schedule(() => cb(vehicleLayers(id)));
 }
 
 /** 엔진 소리 종류 */

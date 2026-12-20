@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
 <meta charset="UTF-8">
-<meta name="app-version" content="1.64">
+<meta name="app-version" content="1.68">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>자동차 도감 - 삡삡</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22%3E%3Ctext y=%22.9em%22 font-size=%2290%22%3E%F0%9F%9A%97%3C/text%3E%3C/svg%3E">
@@ -12,30 +12,31 @@
 <script type="importmap">
 {
  "imports": {
-  "pixi.js": "./lib/pixi.min.mjs?v=1.64",
-  "./js/art.js": "./js/art.js?v=1.64",
-  "./js/audio.js": "./js/audio.js?v=1.64",
-  "./js/background.js": "./js/background.js?v=1.64",
-  "./js/config.js": "./js/config.js?v=1.64",
-  "./js/convoy.js": "./js/convoy.js?v=1.64",
-  "./js/data.js": "./js/data.js?v=1.64",
-  "./js/fx.js": "./js/fx.js?v=1.64",
-  "./js/lot.js": "./js/lot.js?v=1.64",
-  "./js/lotdecor.js": "./js/lotdecor.js?v=1.64",
-  "./js/main.js": "./js/main.js?v=1.64",
-  "./js/music.js": "./js/music.js?v=1.64",
-  "./js/parent.js": "./js/parent.js?v=1.64",
-  "./js/places.js": "./js/places.js?v=1.64",
-  "./js/scenes/game.js": "./js/scenes/game.js?v=1.64",
-  "./js/scenes/hard.js": "./js/scenes/hard.js?v=1.64",
-  "./js/scenes/menu.js": "./js/scenes/menu.js?v=1.64",
-  "./js/scenes/scene.js": "./js/scenes/scene.js?v=1.64",
-  "./js/settings.js": "./js/settings.js?v=1.64",
-  "./js/strokes.js": "./js/strokes.js?v=1.64",
-  "./js/themes6.js": "./js/themes6.js?v=1.64",
-  "./js/tween.js": "./js/tween.js?v=1.64",
-  "./js/ui.js": "./js/ui.js?v=1.64",
-  "./js/vehicles.js": "./js/vehicles.js?v=1.64"
+  "pixi.js": "./lib/pixi.min.mjs?v=1.68",
+  "./js/art.js": "./js/art.js?v=1.68",
+  "./js/audio.js": "./js/audio.js?v=1.68",
+  "./js/background.js": "./js/background.js?v=1.68",
+  "./js/config.js": "./js/config.js?v=1.68",
+  "./js/convoy.js": "./js/convoy.js?v=1.68",
+  "./js/data.js": "./js/data.js?v=1.68",
+  "./js/fx.js": "./js/fx.js?v=1.68",
+  "./js/lot.js": "./js/lot.js?v=1.68",
+  "./js/lotdecor.js": "./js/lotdecor.js?v=1.68",
+  "./js/main.js": "./js/main.js?v=1.68",
+  "./js/music.js": "./js/music.js?v=1.68",
+  "./js/parent.js": "./js/parent.js?v=1.68",
+  "./js/places.js": "./js/places.js?v=1.68",
+  "./js/scenes/game.js": "./js/scenes/game.js?v=1.68",
+  "./js/scenes/hard.js": "./js/scenes/hard.js?v=1.68",
+  "./js/scenes/menu.js": "./js/scenes/menu.js?v=1.68",
+  "./js/scenes/scene.js": "./js/scenes/scene.js?v=1.68",
+  "./js/settings.js": "./js/settings.js?v=1.68",
+  "./js/stack3d.js": "./js/stack3d.js?v=1.68",
+  "./js/strokes.js": "./js/strokes.js?v=1.68",
+  "./js/themes6.js": "./js/themes6.js?v=1.68",
+  "./js/tween.js": "./js/tween.js?v=1.68",
+  "./js/ui.js": "./js/ui.js?v=1.68",
+  "./js/vehicles.js": "./js/vehicles.js?v=1.68"
  }
 }
 </script>
@@ -140,7 +141,9 @@ document.addEventListener('dragstart', e => e.preventDefault());
 </div></div>
 
 <script type="module">
-import { TYPES, CATALOG, BUNDLES, vehicleTexture, VEHICLE_COUNT } from './js/vehicles.js';
+import { TYPES, CATALOG, BUNDLES, vehicleTexture, vehicleLayers, VEHICLE_COUNT } from './js/vehicles.js';
+import { drawStack, schedule } from './js/stack3d.js';
+import { getSetting } from './js/settings.js';
 import { speak } from './js/audio.js';
 
 const grid = document.getElementById('grid');
@@ -151,17 +154,50 @@ if (new URLSearchParams(location.search).has('embed')) {
 const chips = document.getElementById('chips');
 document.getElementById('count').textContent = `${TYPES.length}종 · 색깔까지 ${VEHICLE_COUNT}가지`;
 
-/** 차 그림을 새 캔버스에 복사 (같은 그림을 여러 곳에 쓰기 위해) */
-function carCanvas(id, height) {
+const USE3D = getSetting('gfx.3d') !== false;
+/** 차 그림 캔버스. 입체 설정이면 비스듬히 본 입체 그림 (angle: 도) */
+function carCanvas(id, height, { angle = -30, lazy = false } = {}) {
   const src = vehicleTexture(id).source.resource;
   const c = document.createElement('canvas');
-  const k = height / (src.height / 3);
-  c.width = Math.round(src.width / 3 * k * devicePixelRatio);
-  c.height = Math.round(height * devicePixelRatio);
-  c.style.width = (src.width / 3 * k) + 'px';
-  c.style.height = height + 'px';
-  c.getContext('2d').drawImage(src, 0, 0, c.width, c.height);
+  const dpr = devicePixelRatio || 1;
+  if (!USE3D) {
+    const k = height / (src.height / 3);
+    c.width = Math.round(src.width / 3 * k * dpr); c.height = Math.round(height * dpr);
+    c.style.width = (src.width / 3 * k) + 'px'; c.style.height = height + 'px';
+    c.getContext('2d').drawImage(src, 0, 0, c.width, c.height);
+    return c;
+  }
+  const cw = Math.round(height * 0.95), ch = height;
+  c.width = Math.round(cw * dpr); c.height = Math.round(ch * dpr);
+  c.style.width = cw + 'px'; c.style.height = ch + 'px';
+  c.draw = (ang = angle) => {
+    const g = c.getContext('2d');
+    g.clearRect(0, 0, c.width, c.height);
+    const scale = (ch * dpr * 0.78) / src.height;
+    drawStack(g, src, vehicleLayers(id), c.width / 2, c.height * 0.56, ang, scale);
+  };
+  if (lazy) {
+    // 처음엔 납작한 그림 → 화면에 보이면 입체로
+    const g = c.getContext('2d'), s = (ch * dpr * 0.78) / src.height;
+    g.save(); g.translate(c.width / 2, c.height * 0.5); g.rotate(angle * Math.PI / 180); g.drawImage(src, -src.width * s / 2, -src.height * s / 2, src.width * s, src.height * s); g.restore();
+    seen.observe(c);
+  } else c.draw();
   return c;
+}
+const seen = new IntersectionObserver(es => es.forEach(e => {
+  if (!e.isIntersecting) return;
+  seen.unobserve(e.target);
+  schedule(() => e.target.draw());
+}), { rootMargin: '200px' });
+
+// 크게 보기: 천천히 빙글빙글
+let spin = null;
+function spinCanvas(c) {
+  cancelAnimationFrame(spin);
+  if (!c.draw) return;
+  let a = -30;
+  const step = () => { a += 0.6; c.draw(a); spin = requestAnimationFrame(step); };
+  step();
 }
 
 function firstId(type) { return CATALOG.find(v => v.type === type && !v.rare).id; }
@@ -174,7 +210,7 @@ function render() {
   list.forEach((t, i) => {
     const d = document.createElement('div');
     d.className = 'card';
-    d.appendChild(carCanvas(firstId(t.type), Math.round(150 * Math.max(0.7, Math.min(1.12, t.size)))));
+    d.appendChild(carCanvas(firstId(t.type), Math.round(150 * Math.max(0.7, Math.min(1.12, t.size))), { lazy: true }));
     const n = document.createElement('div'); n.className = 'name'; n.textContent = t.name; d.appendChild(n);
     const no = document.createElement('div'); no.className = 'no'; no.textContent = `No.${String(TYPES.indexOf(t) + 1).padStart(3, '0')}`; d.appendChild(no);
     d.onclick = () => open(t);
@@ -201,7 +237,7 @@ function open(t) {
   const vars = CATALOG.filter(v => v.type === t.type);
   document.getElementById('mName').textContent = t.name;
   const big = document.getElementById('mBig');
-  const show = id => { big.innerHTML = ''; big.appendChild(carCanvas(id, 300)); };
+  const show = id => { big.innerHTML = ''; const c = carCanvas(id, 300); big.appendChild(c); spinCanvas(c); };
   show(vars[0].id);
   const cols = document.getElementById('mColors');
   cols.innerHTML = '';
@@ -221,9 +257,9 @@ function open(t) {
   say(t.name);
 }
 function say(text) { speak(text, 'carName'); }
-document.getElementById('mClose').onclick = () => modal.classList.remove('show');
+document.getElementById('mClose').onclick = () => { modal.classList.remove('show'); cancelAnimationFrame(spin); };
 document.getElementById('mSay').onclick = () => current && say(current.name);
-modal.onclick = e => { if (e.target === modal) modal.classList.remove('show'); };
+modal.onclick = e => { if (e.target === modal) { modal.classList.remove('show'); cancelAnimationFrame(spin); } };
 
 (async () => {
   // 차에 쓰는 글꼴(Jua)을 먼저 받아서 그림 속 글자도 같은 모양으로

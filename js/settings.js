@@ -47,5 +47,12 @@ defineSection({
   ],
 });
 
+defineSection({
+  id: 'gfx', title: '그래픽', icon: '🚗', order: 8,
+  items: [
+    { key: 'gfx.3d', label: '자동차 입체로 보기', desc: '느린 기기에서 끊기면 꺼 보세요. 다음 화면부터 적용돼요.', default: true, type: 'toggle' },
+  ],
+});
+
 /** 소리 항목이 실제로 켜져 있는지 (모든 소리 + 그 항목) */
 export function soundOn(key) { return getSetting('sound.all') !== false && getSetting(key) !== false; }

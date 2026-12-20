@@ -2,7 +2,9 @@
 // 탑뷰, 앞 = +y (vehicles.js 와 같은 방향). 칸마다 따로 그려서 곡선에서는 기차처럼 휘어진다.
 import { Container, Sprite, Texture } from 'pixi.js';
 import { bake } from './art.js';
-import { vehicleTexture, VEH_LEN, randomVehicles } from './vehicles.js';
+import { vehicleTexture, requestVehicleLayers, VEH_LEN, randomVehicles } from './vehicles.js';
+import { Stack3D, analyze, makeLayers, schedule } from './stack3d.js';
+import { getSetting } from './settings.js';
 import { roadPoint, roadLength } from './strokes.js';
 
 const M = 6;       // 그림자 여백
@@ -161,6 +163,23 @@ function unitTex(kind, W, len, color, role, idx) {
   return t;
 }
 
+/** 긴 탈것 한 칸의 입체 층 그림 (텍스처마다 한 번, 나눠서 만듦) */
+function unitLayers(tex, kind, role, W, cb) {
+  if (tex._layers) { cb(tex._layers); return; }
+  schedule(() => {
+    if (!tex._layers) {
+      const an = analyze(tex.source.resource, kind !== 'train' && kind !== 'freight');
+      const s = W / 40;
+      let hb, hc;
+      if (kind === 'bus' || ((kind === 'train' || kind === 'freight') && role !== 'head' && an.cabShare > 0.3)) { hb = 9; hc = 15; }
+      else if (role === 'head' || role === 'solo') { hb = 10; hc = an.cabShare > 0.03 ? 9 : 0; }
+      else { hb = kind === 'carrier' ? 8 : kind === 'freight' ? 10 : 15; hc = 0; }
+      tex._layers = makeLayers(an, 2, hb * s * 1.2, hc * s * 1.2);
+    }
+    cb(tex._layers);
+  });
+}
+
 const JTEX = {};
 function jointTex(type, W) {
   const key = type + W;
@@ -211,9 +230,9 @@ export class Convoy extends Container {
     this.units = []; this.joints = [];
     this.gap = kind === 'bus' ? W * 0.16 : W * 0.2;
     if (kind === 'car') {
-      const sp = new Sprite(vehicleTexture(this.spec.car));
-      sp.anchor.set(0.5);
+      const sp = new Stack3D(vehicleTexture(this.spec.car));
       sp.scale.set(len / VEH_LEN);
+      if (getSetting('gfx.3d') !== false) requestVehicleLayers(this.spec.car, L => !sp.destroyed && sp.setLayers(L));
       this.parts.addChild(sp);
       this.units.push({ sp, len, off: 0 });
       this.total = len;
@@ -237,8 +256,9 @@ export class Convoy extends Container {
         this.parts.addChildAt(j, 0);
         this.joints.push(j);
       }
-      const sp = new Sprite(unitTex(kind, W, l, color, role, i));
-      sp.anchor.set(0.5);
+      const tex = unitTex(kind, W, l, color, role, i);
+      const sp = new Stack3D(tex);
+      if (getSetting('gfx.3d') !== false) unitLayers(tex, kind, role, W, L => !sp.destroyed && sp.setLayers(L));
       this.parts.addChild(sp);
       this.units.push({ sp, len: l, off });
       off += l + g;
