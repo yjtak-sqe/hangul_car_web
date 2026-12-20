@@ -1,7 +1,7 @@
 // 파티클 · 자동차 뷰
 import { Container, Sprite } from 'pixi.js';
 import { TEX } from './art.js';
-import { vehicleTexture, vehicleType, vehicleWidth, vehicleInfo, vehicleSize, VEH_LEN, SIREN_Y } from './vehicles.js';
+import { vehicleTexture, vehicleLayers, vehicleType, vehicleWidth, vehicleInfo, vehicleSize, VEH_LEN, SIREN_Y } from './vehicles.js';
 
 const rand = (a, b) => a + Math.random() * (b - a);
 
@@ -104,6 +104,9 @@ export class Particles {
  * 탑뷰 자동차. vehicles.js 의 차량 id 를 받는다 (앞 = +y 쪽, 길이 140 기준).
  * setLength(px)로 길이를 맞춘다.
  */
+/** 0~1 밝기 → 회색 tint */
+function shadeHex(k) { const v = Math.max(0, Math.min(255, Math.round(255 * k))); return (v << 16) | (v << 8) | v; }
+
 export class CarView extends Container {
   constructor(id, { lights = false } = {}) {
     super();
@@ -120,15 +123,47 @@ export class CarView extends Container {
     this.shadow.position.set(3, 5);
     this.addChild(this.shadow);
 
-    this.body = new Sprite(vehicleTexture(id));
-    this.body.anchor.set(0.5);
-    this.addChild(this.body);
+    // 입체: 옆면 그림을 화면 위쪽으로 조금씩 겹쳐 올려 높이를 만들고 맨 위에 윗면을 얹는다
+    this.stack = new Container();
+    this.addChild(this.stack);
+    const L = vehicleLayers(id);
+    this.slices = [];
+    const add = (tex, z, tint) => {
+      const sp = new Sprite(tex); sp.anchor.set(0.5); sp.tint = tint;
+      this.stack.addChild(sp); this.slices.push({ sp, z });
+      return sp;
+    };
+    const STEP = 1.6;               // 화면에서 1px 안팎 (이보다 촘촘하면 휴대폰이 무거워짐)
+    for (let z = 0; z < L.hb; z += STEP) add(L.side, z, shadeHex(0.42 + 0.3 * z / Math.max(1, L.hb)));
+    this.body = add(L.top, L.hb, 0xffffff);
+    if (L.hc) {
+      for (let z = L.hb; z < L.hb + L.hc; z += STEP) add(L.cabSide, z, shadeHex(0.3 + 0.25 * (z - L.hb) / L.hc));
+      add(L.cabTop, L.hb + L.hc, 0xffffff);
+    }
+    this.zTop = L.hb + L.hc;
+    this._up = null;
+    this.onRender = () => this._place();
     this.rare = vehicleInfo(id).rare;
 
     this.lightsC = null;
     if (lights) this.setLights(true);
     this.lift = 0;
     this.setLength(100);
+  }
+
+  /** 층마다 '화면 위쪽'으로 올리기 (차가 어느 방향으로 돌아도 위로 쌓이게) */
+  _place() {
+    const m = this.worldTransform;
+    const det = m.a * m.d - m.b * m.c;
+    if (!det) return;
+    const key = m.a.toFixed(4) + ',' + m.c.toFixed(4) + ',' + this.lift.toFixed(3);
+    if (key === this._up) return;
+    this._up = key;
+    const s = Math.sqrt(Math.abs(det));
+    const ux = m.c / det * s, uy = -m.a / det * s;     // 화면 위쪽(1px)을 차 안쪽 좌표로
+    const lift = this.lift * 12;
+    for (const { sp, z } of this.slices) sp.position.set(ux * (z + lift), uy * (z + lift));
+    if (this.lightsC) { const zl = this.zTop * 0.4 + lift; this.lightsC.position.set(ux * zl, uy * zl); }
   }
 
   setLength(len) {
@@ -140,6 +175,7 @@ export class CarView extends Container {
   setLift(v) {
     // v: 0(바닥) ~ 1(들어 올림) — 그림자가 멀어지고 커짐
     this.lift = v;
+    this._up = null;
     this.shadow.position.set(3 + v * 10, 5 + v * 16);
     this.shadow.alpha = 0.35 - v * 0.12;
     this.shadow.scale.set(this._sh.x * (1 + v * 0.12), this._sh.y * (1 + v * 0.1));
