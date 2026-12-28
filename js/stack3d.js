@@ -9,7 +9,7 @@ export function analyze(src, findTires = true) {
   const w = src.width, h = src.height;
   const d = src.getContext('2d').getImageData(0, 0, w, h).data;
   const N = w * h;
-  const body = new Uint8Array(N), glass = new Uint8Array(N), tire = new Uint8Array(N);
+  const body = new Uint8Array(N), glass = new Uint8Array(N), tire = new Uint8Array(N), trk = new Uint8Array(N);
   let bx0 = w, bx1 = 0;
   for (let p = 0; p < N; p++) {
     const k = p * 4, r = d[k], g = d[k + 1], b = d[k + 2], a = d[k + 3];
@@ -23,12 +23,13 @@ export function analyze(src, findTires = true) {
   // 바퀴: 그릴 때 기록해 둔 바퀴 자리(src._tires) 안의 무채색 픽셀
   const rects = findTires && src._tires ? src._tires : [];
   for (const t of rects) {
+    if (t.noMask) continue;
     for (let y = Math.max(0, Math.floor(t.y0)); y < Math.min(h, Math.ceil(t.y1)); y++)
       for (let x = Math.max(0, Math.floor(t.x0)); x < Math.min(w, Math.ceil(t.x1)); x++) {
         const p = y * w + x, k = p * 4;
         if (!body[p]) continue;
         const r = d[k], g = d[k + 1], b = d[k + 2];
-        if (Math.max(r, g, b) - Math.min(r, g, b) < 30 && r + g + b < 330) tire[p] = 1;
+        if (Math.max(r, g, b) - Math.min(r, g, b) < 30 && r + g + b < 330) { tire[p] = 1; glass[p] = 0; if (t.track) trk[p] = 1; }
       }
   }
   // 유리가 양옆으로 넓게 걸친 줄 = 실내 줄
@@ -64,11 +65,11 @@ export function analyze(src, findTires = true) {
   const wheels = [];
   for (const t of rects) {
     const side = (t.x0 + t.x1) / 2 < w / 2 ? -1 : 1, xo = side < 0 ? t.x0 : t.x1;
-    const o = wheels.find(q => q.side === side && t.y0 < q.y1 - 2 && t.y1 > q.y0 + 2);
+    const o = wheels.find(q => q.side === side && !!q.track === !!t.track && t.y0 < q.y1 - 2 && t.y1 > q.y0 + 2);
     if (o) { o.y0 = Math.min(o.y0, t.y0); o.y1 = Math.max(o.y1, t.y1); o.xo = side < 0 ? Math.min(o.xo, xo) : Math.max(o.xo, xo); }
-    else wheels.push({ side, y0: t.y0, y1: t.y1, xo });
+    else wheels.push({ side, y0: t.y0, y1: t.y1, xo, track: !!t.track });
   }
-  return { w, h, d, body, glass, tire, cab, wheels, cabShare: cabRows / Math.max(1, rows), c0, c1, rowL, rowR, bx0, bx1 };
+  return { w, h, d, body, glass, tire, trk, cab, wheels, cabShare: cabRows / Math.max(1, rows), c0, c1, rowL, rowR, bx0, bx1 };
 }
 
 function toTexture(img, w, h, res, half) {
@@ -137,8 +138,16 @@ export function makeLayers(an, res, hb, hc) {
   }
   // 바퀴: 차 안쪽 좌표(그림 가운데 기준, res 로 나눈 단위)와 반지름
   const wheels = [];
+  let trkTex = null, th = 0;
   for (const wh of an.wheels) {
     const len = (wh.y1 - wh.y0) / res;
+    if (wh.track) {
+      // 무한궤도: 옆에서 본 긴 벨트 한 장
+      const r = Math.max(3, Math.min(hb * 0.5, 10));
+      th = Math.max(th, 2 * r);
+      wheels.push({ side: wh.side, track: true, len, r, x: (wh.xo - w / 2) / res, y: ((wh.y0 + wh.y1) / 2 - h / 2) / res });
+      continue;
+    }
     const r = Math.max(2.5, Math.min(len * 0.62, hb * 0.75, 16));
     const n = len > r * 4.2 ? Math.round(len / (2 * r * 1.1)) : 1;   // 긴 무한궤도 → 작은 바퀴 여러 개
     for (let i = 0; i < n; i++) wheels.push({
@@ -148,7 +157,13 @@ export function makeLayers(an, res, hb, hc) {
       r: n > 1 ? Math.min(r, len / n / 2) : r,
     });
   }
-  return { low: toTexture(low, w, h, res, true), mid: toTexture(mid, w, h, res, true), win, roof, top, wheels, hb, hc, res };
+  if (th) {
+    // 무한궤도 윗면(위에서 본 궤도 무늬)만 따로 → 궤도 높이까지 쌓는다
+    const tk = new ImageData(w, h);
+    for (let p = 0; p < N; p++) if (an.trk[p]) for (let i = 0; i < 4; i++) tk.data[p * 4 + i] = d[p * 4 + i];
+    trkTex = toTexture(tk, w, h, res, false);
+  }
+  return { low: toTexture(low, w, h, res, true), mid: toTexture(mid, w, h, res, true), win, roof, top, wheels, trk: trkTex, th, hb, hc, res };
 }
 
 // ── 나눠서 만들기 (선물 열 때 한꺼번에 만들어 멈칫하지 않게) ──
@@ -195,6 +210,39 @@ export function wheelCanvas() {
   WHEEL_CANVAS = c;
   return c;
 }
+// 옆에서 본 무한궤도 (길이/높이 비율마다 한 장)
+const TRACKS = new Map();
+export function trackCanvas(ratio) {
+  const q = Math.max(1.5, Math.round(ratio * 2) / 2);
+  let c = TRACKS.get(q);
+  if (c) return c;
+  const H = 48, Wd = Math.round(H * q), R = H / 2;
+  c = document.createElement('canvas'); c.width = Wd; c.height = H;
+  const g = c.getContext('2d');
+  const belt = (inset, col) => { g.beginPath(); g.roundRect(inset, inset, Wd - inset * 2, H - inset * 2, R - inset); g.fillStyle = col; g.fill(); };
+  belt(0, '#141518'); belt(2, '#26282d');
+  g.strokeStyle = 'rgba(255,255,255,0.14)'; g.lineWidth = 2;
+  for (let x = 6; x < Wd - 4; x += 7) { g.beginPath(); g.moveTo(x, 1); g.lineTo(x, 6); g.moveTo(x, H - 6); g.lineTo(x, H - 1); g.stroke(); }
+  belt(7, '#3a3d44');
+  // 큰 바퀴 둘(앞뒤) + 작은 바퀴들
+  const wheel = (x, r) => {
+    g.beginPath(); g.arc(x, R, r, 0, 7); g.fillStyle = '#9aa1ab'; g.fill();
+    g.lineWidth = 2; g.strokeStyle = '#5d636d'; g.stroke();
+    g.beginPath(); g.arc(x, R, r * 0.35, 0, 7); g.fillStyle = '#e4e7ec'; g.fill();
+  };
+  wheel(R, R - 9); wheel(Wd - R, R - 9);
+  const n = Math.max(0, Math.round((Wd - 2 * H) / (H * 0.42)));
+  for (let i = 1; i <= n; i++) wheel(R + (Wd - 2 * R) * i / (n + 1), R * 0.42);
+  TRACKS.set(q, c);
+  return c;
+}
+const TRACK_TEX = new Map();
+function trackTexture(ratio) {
+  const c = trackCanvas(ratio);
+  let t = TRACK_TEX.get(c);
+  if (!t) { t = new Texture({ source: new CanvasSource({ resource: c, resolution: 1 }) }); TRACK_TEX.set(c, t); }
+  return t;
+}
 function wheelTexture() {
   if (!WHEEL_TEX) WHEEL_TEX = new Texture({ source: new CanvasSource({ resource: wheelCanvas(), resolution: 1 }) });
   return WHEEL_TEX;
@@ -224,6 +272,7 @@ export class Stack3D extends Container {
   setLayers(L) {
     if (this.destroyed || !L) return;
     this.removeChildren(); this.slices = []; this.wheels = [];
+    if (L.trk) for (let z = 0; z <= L.th; z += STEP) this._add(L.trk, z, grey(0.45 + 0.45 * z / L.th));
     const lowTop = L.hb * 0.45;
     for (let z = 0; z < L.hb; z += STEP) {
       const f = z / Math.max(1, L.hb);
@@ -231,9 +280,10 @@ export class Stack3D extends Container {
     }
     // 동그란 바퀴 (옆면 앞에, 윗면 뒤에)
     this.wheels = (L.wheels || []).map(wh => {
-      const sp = new Sprite(wheelTexture()); sp.anchor.set(0.5);
+      const tex = wh.track ? trackTexture(wh.len / (2 * wh.r)) : wheelTexture();
+      const sp = new Sprite(tex); sp.anchor.set(0.5);
       this.addChild(sp);
-      return { sp, ...wh };
+      return { sp, ...wh, kx: (wh.track ? wh.len : 2 * wh.r) / tex.width, ky: 2 * wh.r / tex.height };
     });
     this.top = this._add(L.top || this.topTex, L.hb, 0xffffff);
     if (L.hc && L.win) {
@@ -263,9 +313,8 @@ export class Stack3D extends Container {
       wh.sp.visible = v > 0.06;
       if (!wh.sp.visible) continue;
       wh.sp.alpha = Math.min(1, v * 4);
-      const k = (2 * wh.r) / wh.sp.texture.width;
       const h = wh.r + lift;
-      MAT.set(0, k, -this.ux * k, -this.uy * k, wh.x + this.ux * h, wh.y + this.uy * h);
+      MAT.set(0, wh.kx, -this.ux * wh.ky, -this.uy * wh.ky, wh.x + this.ux * h, wh.y + this.uy * h);
       wh.sp.setFromMatrix(MAT);
     }
   }
@@ -287,6 +336,7 @@ export function drawStack(ctx, topCanvas, L, cx, cy, angle, scale) {
   ctx.save(); ctx.globalAlpha = 0.3; ctx.filter = 'blur(6px) brightness(0)';
   ctx.translate(cx + 8 * scale, cy + 10 * scale); ctx.rotate(rot);
   ctx.drawImage(topCanvas, -W * scale / 2, -H * scale / 2, W * scale, H * scale); ctx.restore();
+  if (L.trk) for (let z = 0; z <= L.th; z += 0.5) put(L.trk.source.resource, z, 0.45 + 0.45 * z / L.th);
   const lowTop = L.hb * 0.45;
   for (let z = 0; z < L.hb; z += 0.5) put(z < lowTop ? L.low.source.resource : L.mid.source.resource, z, 0.5 + 0.38 * z / Math.max(1, L.hb));
   // 바퀴: 화면 아래를 향한 옆면의 바퀴만
@@ -296,11 +346,12 @@ export function drawStack(ctx, topCanvas, L, cx, cy, angle, scale) {
     if (ny <= 0.06) continue;
     const px = wh.x * res * scale, py = wh.y * res * scale;
     const sx = cx + px * cs - py * sn, sy = cy + px * sn + py * cs;
-    const k = (2 * wh.r * res * scale) / wc.width;
+    const img = wh.track ? trackCanvas(wh.len / (2 * wh.r)) : wc;
+    const kx = ((wh.track ? wh.len : 2 * wh.r) * res * scale) / img.width, ky = (2 * wh.r * res * scale) / img.height;
     ctx.save(); ctx.globalAlpha = Math.min(1, ny * 4);
     // 텍스처 x → 차 길이 방향, 텍스처 y → 화면 아래(높이 반대)
-    ctx.setTransform(-sn * k, cs * k, 0, k, sx, sy - wh.r * res * scale);
-    ctx.drawImage(wc, -wc.width / 2, -wc.height / 2);
+    ctx.setTransform(-sn * kx, cs * kx, 0, ky, sx, sy - wh.r * res * scale);
+    ctx.drawImage(img, -img.width / 2, -img.height / 2);
     ctx.restore();
   }
   put(L.top ? L.top.source.resource : topCanvas, L.hb, 1);

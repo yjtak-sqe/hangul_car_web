@@ -159,6 +159,24 @@ function unitTex(kind, W, len, color, role, idx) {
     else if (kind === 'container') drawContainer(g, W, L, color, role, idx);
     else drawCarrier(g, W, L, color, role, idx);
   }, 2);
+  // 입체용 바퀴 자리 (위에서는 안 보이는 바퀴라 그림엔 없고 위치만 기록)
+  const ax = [];                     // [가운데 y, 길이]
+  const head = role === 'head' || role === 'solo', tail = role === 'tail' || role === 'solo';
+  if (kind === 'bus') {
+    if (head) ax.push([L - W * 0.45, W * 0.5]);
+    ax.push([W * 0.55, W * 0.5]);
+  } else if (kind === 'train' || kind === 'freight') {
+    for (const yc of [L * 0.2, L * 0.8]) for (const d of [-0.15, 0.15]) ax.push([yc + d * W, W * 0.25]);
+  } else if (role === 'head') {
+    ax.push([L - W * 0.38, W * 0.45], [W * 0.62, W * 0.45], [W * 0.18, W * 0.45]);
+  } else {
+    ax.push([W * 0.3, W * 0.45], [W * 0.82, W * 0.45]);
+    if (!tail && L > W * 3) ax.push([L - W * 0.4, W * 0.45]);
+  }
+  t.source.resource._tires = ax.flatMap(([yc, tl]) => [-1, 1].map(sd => ({
+    x0: (M + (sd < 0 ? -1.2 : W - 0.8)) * 2, x1: (M + (sd < 0 ? 0.8 : W + 1.2)) * 2,
+    y0: (M + yc - tl / 2) * 2, y1: (M + yc + tl / 2) * 2, noMask: true,
+  })));
   TEXC.set(key, t);
   return t;
 }
@@ -168,7 +186,7 @@ function unitLayers(tex, kind, role, W, cb) {
   if (tex._layers) { cb(tex._layers); return; }
   schedule(() => {
     if (!tex._layers) {
-      const an = analyze(tex.source.resource, kind !== 'train' && kind !== 'freight');
+      const an = analyze(tex.source.resource, true);
       const s = W / 40;
       let hb, hc;
       if (kind === 'bus' || ((kind === 'train' || kind === 'freight') && role !== 'head' && an.cabShare > 0.3)) { hb = 9; hc = 15; }

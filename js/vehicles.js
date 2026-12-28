@@ -740,6 +740,10 @@ T.crane = {
 };
 function tracks(g, W, H) {
   [0, W - 14].forEach(x => {
+    { // 입체용: 무한궤도 자리 기록
+      const m = g.getTransform(), X = [x - 2, x + 14].map(v => m.a * v + m.e), Y = [4, H - 4].map(v => m.d * v + m.f);
+      (g.canvas._tires ||= []).push({ x0: Math.min(...X), x1: Math.max(...X), y0: Math.min(...Y), y1: Math.max(...Y), track: true });
+    }
     rr(g, x - 2, 4, 16, H - 8, 6); g.fillStyle = '#1d1d20'; g.fill();
     g.strokeStyle = 'rgba(255,255,255,0.18)'; g.lineWidth = 1.5;
     for (let y = 8; y < H - 6; y += 5) { g.beginPath(); g.moveTo(x - 1, y); g.lineTo(x + 13, y); g.stroke(); }
