@@ -1,7 +1,8 @@
 // 입체(층 쌓기) 공통 모듈
 // 위에서 본 그림 한 장 → 옆면(아래·위) / 창문 띠 / 지붕 층 그림을 만들고,
 // 화면에서는 옆면 그림을 화면 위쪽으로 조금씩 겹쳐 올려 높이를 만든다.
-import { Container, Sprite, Texture, CanvasSource } from 'pixi.js';
+import { Container, Sprite, Texture, CanvasSource, Matrix } from 'pixi.js';
+const MAT = new Matrix();
 
 /** 위에서 본 그림 분석: 몸체·유리·바퀴·실내 줄 */
 export function analyze(src, findTires = true) {
@@ -19,12 +20,16 @@ export function analyze(src, findTires = true) {
     if (r < 90 && g < 110 && b < 140 && b >= r + 4) glass[p] = 1;
   }
   const bw = Math.max(1, bx1 - bx0);
-  // 바퀴: 차 바깥쪽 22% 안의 아주 어두운 무채색
-  for (let p = 0; findTires && p < N; p++) {
-    if (!body[p] || glass[p]) continue;
-    const x = p % w, k = p * 4, r = d[k], g = d[k + 1], b = d[k + 2];
-    const edge = Math.min(x - bx0, bx1 - x) / bw;
-    if (edge < 0.22 && r + g + b < 150 && Math.abs(r - b) < 22) tire[p] = 1;
+  // 바퀴: 그릴 때 기록해 둔 바퀴 자리(src._tires) 안의 무채색 픽셀
+  const rects = findTires && src._tires ? src._tires : [];
+  for (const t of rects) {
+    for (let y = Math.max(0, Math.floor(t.y0)); y < Math.min(h, Math.ceil(t.y1)); y++)
+      for (let x = Math.max(0, Math.floor(t.x0)); x < Math.min(w, Math.ceil(t.x1)); x++) {
+        const p = y * w + x, k = p * 4;
+        if (!body[p]) continue;
+        const r = d[k], g = d[k + 1], b = d[k + 2];
+        if (Math.max(r, g, b) - Math.min(r, g, b) < 30 && r + g + b < 330) tire[p] = 1;
+      }
   }
   // 유리가 양옆으로 넓게 걸친 줄 = 실내 줄
   const cab = new Uint8Array(N);
@@ -55,7 +60,15 @@ export function analyze(src, findTires = true) {
     };
     rowL[y] = pick(Math.min(r, l + inset)); rowR[y] = pick(Math.max(l, r - inset));
   }
-  return { w, h, d, body, glass, tire, cab, cabShare: cabRows / Math.max(1, rows), c0, c1, rowL, rowR, bx0, bx1 };
+  // 바퀴 목록: 같은 쪽에서 앞뒤로 겹치는 바퀴(복륜)는 하나로
+  const wheels = [];
+  for (const t of rects) {
+    const side = (t.x0 + t.x1) / 2 < w / 2 ? -1 : 1, xo = side < 0 ? t.x0 : t.x1;
+    const o = wheels.find(q => q.side === side && t.y0 < q.y1 - 2 && t.y1 > q.y0 + 2);
+    if (o) { o.y0 = Math.min(o.y0, t.y0); o.y1 = Math.max(o.y1, t.y1); o.xo = side < 0 ? Math.min(o.xo, xo) : Math.max(o.xo, xo); }
+    else wheels.push({ side, y0: t.y0, y1: t.y1, xo });
+  }
+  return { w, h, d, body, glass, tire, cab, wheels, cabShare: cabRows / Math.max(1, rows), c0, c1, rowL, rowR, bx0, bx1 };
 }
 
 function toTexture(img, w, h, res, half) {
@@ -91,26 +104,9 @@ export function makeLayers(an, res, hb, hc) {
   for (let p = 0; p < N; p++) {
     if (!body[p]) continue;
     const k = p * 4, y = (p / w) | 0;
-    if (tire[p]) {
-      // 바퀴: 아래층에만, 가운데는 은색 휠
-      low.data[k] = 28; low.data[k + 1] = 28; low.data[k + 2] = 32; low.data[k + 3] = 255;
-      continue;
-    }
+    if (tire[p]) continue;          // 바퀴는 옆에서 본 동그란 바퀴로 따로 그린다
     sideColor(p, low.data, k, 0.82);
     sideColor(p, mid.data, k, seam[y] ? 0.55 : 1);
-  }
-  // 바퀴 가운데 휠(은색 점): 바퀴 덩어리의 세로 가운데 줄
-  for (let x = 0; x < w; x++) {
-    let y0 = -1;
-    for (let y = 0; y <= h; y++) {
-      const on = y < h && tire[y * w + x];
-      if (on && y0 < 0) y0 = y;
-      if (!on && y0 >= 0) {
-        const len = y - y0;
-        if (len > 6) for (let yy = Math.round(y0 + len * 0.35); yy < y0 + len * 0.65; yy++) { const k = (yy * w + x) * 4; low.data[k] = 150; low.data[k + 1] = 155; low.data[k + 2] = 165; }
-        y0 = -1;
-      }
-    }
   }
   let win = null, roof = null;
   if (hc > 0) {
@@ -132,7 +128,27 @@ export function makeLayers(an, res, hb, hc) {
     win = toTexture(wi, w, h, res, true);
     roof = toTexture(ro, w, h, res, false);
   }
-  return { low: toTexture(low, w, h, res, true), mid: toTexture(mid, w, h, res, true), win, roof, hb, hc };
+  // 윗면: 원래 그림에서 바퀴 칸만 뺀 것 (지붕 높이에 네모난 바퀴가 떠 보이지 않게)
+  let top = null;
+  if (an.wheels.length) {
+    const tp = new ImageData(new Uint8ClampedArray(d), w, h);
+    for (let p = 0; p < N; p++) if (tire[p]) tp.data[p * 4 + 3] = 0;
+    top = toTexture(tp, w, h, res, false);
+  }
+  // 바퀴: 차 안쪽 좌표(그림 가운데 기준, res 로 나눈 단위)와 반지름
+  const wheels = [];
+  for (const wh of an.wheels) {
+    const len = (wh.y1 - wh.y0) / res;
+    const r = Math.max(2.5, Math.min(len * 0.62, hb * 0.75, 16));
+    const n = len > r * 4.2 ? Math.round(len / (2 * r * 1.1)) : 1;   // 긴 무한궤도 → 작은 바퀴 여러 개
+    for (let i = 0; i < n; i++) wheels.push({
+      side: wh.side,
+      x: (wh.xo - w / 2) / res,
+      y: (wh.y0 + (i + 0.5) * (wh.y1 - wh.y0) / n - h / 2) / res,
+      r: n > 1 ? Math.min(r, len / n / 2) : r,
+    });
+  }
+  return { low: toTexture(low, w, h, res, true), mid: toTexture(mid, w, h, res, true), win, roof, top, wheels, hb, hc, res };
 }
 
 // ── 나눠서 만들기 (선물 열 때 한꺼번에 만들어 멈칫하지 않게) ──
@@ -150,6 +166,40 @@ export function schedule(job) {
   requestAnimationFrame(run);
 }
 
+// ── 옆에서 본 바퀴 그림 (한 장을 모든 차가 같이 씀) ──
+let WHEEL_CANVAS = null, WHEEL_TEX = null;
+export function wheelCanvas() {
+  if (WHEEL_CANVAS) return WHEEL_CANVAS;
+  const S = 96, c = document.createElement('canvas'); c.width = c.height = S;
+  const g = c.getContext('2d'), R = S / 2;
+  g.translate(R, R);
+  // 타이어
+  g.beginPath(); g.arc(0, 0, R - 1, 0, Math.PI * 2); g.fillStyle = '#17181b'; g.fill();
+  const tg = g.createRadialGradient(-R * 0.25, -R * 0.3, R * 0.2, 0, 0, R);
+  tg.addColorStop(0, '#3a3c42'); tg.addColorStop(0.75, '#202226'); tg.addColorStop(1, '#0d0e10');
+  g.beginPath(); g.arc(0, 0, R - 3, 0, Math.PI * 2); g.fillStyle = tg; g.fill();
+  // 타이어 무늬
+  g.strokeStyle = 'rgba(255,255,255,0.09)'; g.lineWidth = 3;
+  for (let k = 0; k < 16; k++) { const a = k * Math.PI / 8; g.beginPath(); g.moveTo(Math.cos(a) * R * 0.8, Math.sin(a) * R * 0.8); g.lineTo(Math.cos(a) * (R - 4), Math.sin(a) * (R - 4)); g.stroke(); }
+  // 은색 휠
+  const rg = g.createLinearGradient(-R, -R, R, R);
+  rg.addColorStop(0, '#f4f6f9'); rg.addColorStop(0.5, '#b8bec8'); rg.addColorStop(1, '#7d848f');
+  g.beginPath(); g.arc(0, 0, R * 0.58, 0, Math.PI * 2); g.fillStyle = rg; g.fill();
+  g.lineWidth = 3; g.strokeStyle = '#5d636d'; g.stroke();
+  // 바큇살 5개
+  g.fillStyle = '#8b929c';
+  for (let k = 0; k < 5; k++) { g.save(); g.rotate(k * Math.PI * 2 / 5); g.beginPath(); g.moveTo(-4, -R * 0.12); g.lineTo(4, -R * 0.12); g.lineTo(6, -R * 0.52); g.lineTo(-6, -R * 0.52); g.closePath(); g.fill(); g.restore(); }
+  // 가운데 축
+  g.beginPath(); g.arc(0, 0, R * 0.16, 0, Math.PI * 2); g.fillStyle = '#e9ecf1'; g.fill();
+  g.lineWidth = 2; g.strokeStyle = '#6b717b'; g.stroke();
+  WHEEL_CANVAS = c;
+  return c;
+}
+function wheelTexture() {
+  if (!WHEEL_TEX) WHEEL_TEX = new Texture({ source: new CanvasSource({ resource: wheelCanvas(), resolution: 1 }) });
+  return WHEEL_TEX;
+}
+
 function grey(k) { const v = Math.max(0, Math.min(255, Math.round(255 * k))); return (v << 16) | (v << 8) | v; }
 const STEP = 1.6;      // 화면에서 1px 안팎
 
@@ -159,6 +209,7 @@ export class Stack3D extends Container {
     super();
     this.topTex = topTex;
     this.slices = [];
+    this.wheels = [];
     this.lift = 0;
     this.zTop = 0;
     this._key = null;
@@ -172,13 +223,19 @@ export class Stack3D extends Container {
   }
   setLayers(L) {
     if (this.destroyed || !L) return;
-    this.removeChildren(); this.slices = [];
+    this.removeChildren(); this.slices = []; this.wheels = [];
     const lowTop = L.hb * 0.45;
     for (let z = 0; z < L.hb; z += STEP) {
       const f = z / Math.max(1, L.hb);
       this._add(z < lowTop ? L.low : L.mid, z, grey(0.5 + 0.38 * f));
     }
-    this.top = this._add(this.topTex, L.hb, 0xffffff);
+    // 동그란 바퀴 (옆면 앞에, 윗면 뒤에)
+    this.wheels = (L.wheels || []).map(wh => {
+      const sp = new Sprite(wheelTexture()); sp.anchor.set(0.5);
+      this.addChild(sp);
+      return { sp, ...wh };
+    });
+    this.top = this._add(L.top || this.topTex, L.hb, 0xffffff);
     if (L.hc && L.win) {
       for (let z = L.hb; z < L.hb + L.hc; z += STEP) this._add(L.win, z, grey(0.78 + 0.2 * (z - L.hb) / L.hc));
       this._add(L.roof, L.hb + L.hc, 0xffffff);
@@ -199,31 +256,56 @@ export class Stack3D extends Container {
     this.ux = m.c / det * s; this.uy = -m.a / det * s;
     const lift = this.lift * 12;
     for (const { sp, z } of this.slices) sp.position.set(this.ux * (z + lift), this.uy * (z + lift));
+    // 바퀴: 차 옆면 평면에 세운 원 → 화면에서는 기울어진 타원. 화면 아래쪽을 향한 옆면의 바퀴만 보임
+    for (const wh of this.wheels) {
+      const nx = m.a * wh.side, ny = m.b * wh.side, nl = Math.hypot(nx, ny) || 1;
+      const v = ny / nl;
+      wh.sp.visible = v > 0.06;
+      if (!wh.sp.visible) continue;
+      wh.sp.alpha = Math.min(1, v * 4);
+      const k = (2 * wh.r) / wh.sp.texture.width;
+      const h = wh.r + lift;
+      MAT.set(0, k, -this.ux * k, -this.uy * k, wh.x + this.ux * h, wh.y + this.uy * h);
+      wh.sp.setFromMatrix(MAT);
+    }
   }
 }
 
 /** 2D 캔버스에 입체로 그리기 (도감용). angle: 도(°), scale: 그림 → 화면 배율 */
 export function drawStack(ctx, topCanvas, L, cx, cy, angle, scale) {
-  const rot = angle * Math.PI / 180;
+  const rot = angle * Math.PI / 180, res = L.res || 1;
+  const W = topCanvas.width, H = topCanvas.height;
   const put = (img, z, tint) => {
     ctx.save();
-    ctx.translate(cx, cy - z * scale);
+    ctx.translate(cx, cy - z * res * scale);
     ctx.rotate(rot);
-    const w = topCanvas.width, h = topCanvas.height, k = scale * (L.res ? 1 / L.res : 1);
     if (tint < 1) ctx.filter = `brightness(${tint})`;
-    ctx.drawImage(img, -w * k / 2, -h * k / 2, w * k, h * k);
+    ctx.drawImage(img, -W * scale / 2, -H * scale / 2, W * scale, H * scale);
     ctx.restore();
   };
   // 그림자
   ctx.save(); ctx.globalAlpha = 0.3; ctx.filter = 'blur(6px) brightness(0)';
   ctx.translate(cx + 8 * scale, cy + 10 * scale); ctx.rotate(rot);
-  const w = topCanvas.width, h = topCanvas.height, k = scale / (L.res || 1);
-  ctx.drawImage(topCanvas, -w * k / 2, -h * k / 2, w * k, h * k); ctx.restore();
+  ctx.drawImage(topCanvas, -W * scale / 2, -H * scale / 2, W * scale, H * scale); ctx.restore();
   const lowTop = L.hb * 0.45;
-  for (let z = 0; z < L.hb; z += 1) put(z < lowTop ? L.low.source.resource : L.mid.source.resource, z, 0.5 + 0.38 * z / Math.max(1, L.hb));
-  put(topCanvas, L.hb, 1);
+  for (let z = 0; z < L.hb; z += 0.5) put(z < lowTop ? L.low.source.resource : L.mid.source.resource, z, 0.5 + 0.38 * z / Math.max(1, L.hb));
+  // 바퀴: 화면 아래를 향한 옆면의 바퀴만
+  const cs = Math.cos(rot), sn = Math.sin(rot), wc = wheelCanvas();
+  for (const wh of L.wheels || []) {
+    const ny = sn * wh.side;                       // 옆 방향(side,0)을 돌린 것의 y 성분
+    if (ny <= 0.06) continue;
+    const px = wh.x * res * scale, py = wh.y * res * scale;
+    const sx = cx + px * cs - py * sn, sy = cy + px * sn + py * cs;
+    const k = (2 * wh.r * res * scale) / wc.width;
+    ctx.save(); ctx.globalAlpha = Math.min(1, ny * 4);
+    // 텍스처 x → 차 길이 방향, 텍스처 y → 화면 아래(높이 반대)
+    ctx.setTransform(-sn * k, cs * k, 0, k, sx, sy - wh.r * res * scale);
+    ctx.drawImage(wc, -wc.width / 2, -wc.height / 2);
+    ctx.restore();
+  }
+  put(L.top ? L.top.source.resource : topCanvas, L.hb, 1);
   if (L.hc && L.win) {
-    for (let z = L.hb; z < L.hb + L.hc; z += 1) put(L.win.source.resource, z, 0.78 + 0.2 * (z - L.hb) / L.hc);
+    for (let z = L.hb; z < L.hb + L.hc; z += 0.5) put(L.win.source.resource, z, 0.78 + 0.2 * (z - L.hb) / L.hc);
     put(L.roof.source.resource, L.hb + L.hc, 1);
   }
 }

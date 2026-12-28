@@ -235,6 +235,12 @@ function glass2(g, path, x, y, w, h, { light = false } = {}) {
 }
 
 function tire(g, x, y, w, h, { rim = false } = {}) {
+  // 입체용: 바퀴가 그려진 자리를 캔버스 픽셀 좌표로 기록
+  {
+    const m = g.getTransform(), pts = [[x, y], [x + w, y], [x, y + h], [x + w, y + h]].map(([px, py]) => [m.a * px + m.c * py + m.e, m.b * px + m.d * py + m.f]);
+    const xs = pts.map(q => q[0]), ys = pts.map(q => q[1]);
+    (g.canvas._tires ||= []).push({ x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) });
+  }
   rr(g, x, y, w, h, Math.min(3.5, w / 2));
   const gr = g.createLinearGradient(x, 0, x + w, 0);
   gr.addColorStop(0, '#08080a'); gr.addColorStop(0.45, '#3a3a40'); gr.addColorStop(1, '#08080a');
@@ -3747,9 +3753,9 @@ function heightsOf(id, cabShare) {
   let hb, hc;
   if (FLAT.has(t)) { hb = 4; hc = cabShare > 0.05 ? 6 : 0; }
   else if (TINY.has(t)) { hb = 3; hc = 7; }
-  else if (LOW.has(t)) { hb = 5; hc = 7; }
-  else if (tall) { if (cabShare > 0.55) { hb = 9; hc = 17; } else { hb = 19; hc = 7; } }
-  else { hb = 6; hc = 10; }
+  else if (LOW.has(t)) { hb = 6.5; hc = 6; }
+  else if (tall) { if (cabShare > 0.55) { hb = 11; hc = 15; } else { hb = 19; hc = 7; } }
+  else { hb = 8.5; hc = 8.5; }                                 // 동그란 바퀴가 잘 보이도록 몸체를 조금 높게
   if (cabShare < 0.03) { hb += hc * 0.5; hc = 0; }            // 유리 없는 차(중장비 등)는 몸체만
   return [hb * 1.35, hc * 1.35];                               // 화면에서 잘 보이도록 조금 과장
 }
