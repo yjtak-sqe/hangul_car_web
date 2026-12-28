@@ -302,10 +302,12 @@ export class Stack3D extends Container {
     if (!det) return;
     // 굴러간 거리: 차 앞 방향(안쪽 y축)으로 움직인 만큼 (들려 있을 땐 안 굴러감)
     let rolled = false;
-    if (this.wheels.length && this._px !== undefined && !this.lift) {
-      const fl = m.c * m.c + m.d * m.d;
-      const dist = ((m.tx - this._px) * m.c + (m.ty - this._py) * m.d) / (fl || 1);
-      if (Math.abs(dist) > 0.01 && Math.abs(dist) < 40) { this.roll += dist; rolled = true; }
+    if (this.wheels.length && this._px !== undefined) {
+      const fl = m.c * m.c + m.d * m.d, dx = m.tx - this._px, dy = m.ty - this._py;
+      let dist = (dx * m.c + dy * m.d) / (fl || 1);
+      // 손가락으로 끌 때는 옆으로 끌어도 움직인 만큼 굴러가게
+      if (this.lift) dist = (dist < 0 ? -1 : 1) * Math.hypot(dx, dy) / Math.sqrt(fl || 1);
+      if (Math.abs(dist) > 0.01 && Math.hypot(dx, dy) < 250) { this.roll += dist; rolled = true; }
     }
     this._px = m.tx; this._py = m.ty;
     const key = m.a.toFixed(4) + ',' + m.c.toFixed(4) + ',' + this.lift + (rolled ? ',' + this.roll : '');
