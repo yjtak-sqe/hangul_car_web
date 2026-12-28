@@ -259,6 +259,7 @@ export class Stack3D extends Container {
     this.slices = [];
     this.wheels = [];
     this.lift = 0;
+    this.roll = 0;
     this.zTop = 0;
     this._key = null;
     this.top = this._add(topTex, 0, 0xffffff);
@@ -299,7 +300,15 @@ export class Stack3D extends Container {
     const m = this.worldTransform;
     const det = m.a * m.d - m.b * m.c;
     if (!det) return;
-    const key = m.a.toFixed(4) + ',' + m.c.toFixed(4) + ',' + this.lift;
+    // 굴러간 거리: 차 앞 방향(안쪽 y축)으로 움직인 만큼 (들려 있을 땐 안 굴러감)
+    let rolled = false;
+    if (this.wheels.length && this._px !== undefined && !this.lift) {
+      const fl = m.c * m.c + m.d * m.d;
+      const dist = ((m.tx - this._px) * m.c + (m.ty - this._py) * m.d) / (fl || 1);
+      if (Math.abs(dist) > 0.01 && Math.abs(dist) < 40) { this.roll += dist; rolled = true; }
+    }
+    this._px = m.tx; this._py = m.ty;
+    const key = m.a.toFixed(4) + ',' + m.c.toFixed(4) + ',' + this.lift + (rolled ? ',' + this.roll : '');
     if (key === this._key) return;
     this._key = key;
     const s = Math.sqrt(Math.abs(det));
@@ -314,7 +323,13 @@ export class Stack3D extends Container {
       if (!wh.sp.visible) continue;
       wh.sp.alpha = Math.min(1, v * 4);
       const h = wh.r + lift;
-      MAT.set(0, wh.kx, -this.ux * wh.ky, -this.uy * wh.ky, wh.x + this.ux * h, wh.y + this.uy * h);
+      // 바퀴 돌리기: 굴러간 거리 / 반지름 만큼 (무한궤도 벨트는 그대로)
+      const a = 0, b = wh.kx, c = -this.ux * wh.ky, d = -this.uy * wh.ky;
+      if (wh.track) MAT.set(a, b, c, d, wh.x + this.ux * h, wh.y + this.uy * h);
+      else {
+        const t = this.roll / wh.r, cs = Math.cos(t), sn = Math.sin(t);
+        MAT.set(a * cs + c * sn, b * cs + d * sn, -a * sn + c * cs, -b * sn + d * cs, wh.x + this.ux * h, wh.y + this.uy * h);
+      }
       wh.sp.setFromMatrix(MAT);
     }
   }
