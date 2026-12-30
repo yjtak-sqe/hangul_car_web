@@ -4,6 +4,10 @@
 import { Texture, CanvasSource } from 'pixi.js';
 import { BUNDLES6 } from './themes6.js';
 import { analyze, makeLayers, schedule } from './stack3d.js';
+import * as Classic from './stack3d_classic.js';
+import { getSetting } from './settings.js';
+/** 자동차 입체 모양: 'round'(바퀴 달린 둥근 차) / 'classic'(예전 네모 차) */
+export const carModel = () => (getSetting('gfx.model') === 'classic' ? 'classic' : 'round');
 
 export const VEH_LEN = 140;
 const M = 12;          // 그림자 여백
@@ -3750,8 +3754,19 @@ const FLAT = new Set(['sailboat', 'yacht', 'fireboat', 'cargoship', 'patrolship'
 const TALL_RE = /버스|트럭|탑차|소방|구급|트레일러|운반|레미콘|캠핑|크레인|청소|이삿짐|살수|탱크|수거|도서관|헌혈|밴|우체국|택배|냉동|사다리|굴절|모터홈|트랙터|콤바인|덤프|기차|전철|트램|열차/;
 const LAYERS = new Map();
 /** 차종·모양으로 높이 정하기 (VEH_LEN 단위) */
-function heightsOf(id, cabShare) {
+function heightsOf(id, cabShare, classic = false) {
   const t = vehicleInfo(id).type, def = T[t];
+  if (classic) {                                                   // 예전 네모 차 높이
+    const size = def.size ?? SIZE[t] ?? 1, tall = size >= 1.05 || TALL_RE.test(def.name);
+    let hb, hc;
+    if (FLAT.has(t)) { hb = 4; hc = cabShare > 0.05 ? 6 : 0; }
+    else if (TINY.has(t)) { hb = 3; hc = 7; }
+    else if (LOW.has(t)) { hb = 5; hc = 7; }
+    else if (tall) { if (cabShare > 0.55) { hb = 9; hc = 17; } else { hb = 19; hc = 7; } }
+    else { hb = 6; hc = 10; }
+    if (cabShare < 0.03) { hb += hc * 0.5; hc = 0; }
+    return [hb * 1.35, hc * 1.35];
+  }
   const size = def.size ?? SIZE[t] ?? 1;
   const tall = size >= 1.05 || TALL_RE.test(def.name);
   let hb, hc;
@@ -3765,17 +3780,25 @@ function heightsOf(id, cabShare) {
 }
 /** 입체 층 그림 (바로 만듦) */
 export function vehicleLayers(id) {
-  let L = LAYERS.get(id);
+  const key = carModel() + ':' + id;
+  let L = LAYERS.get(key);
   if (L) return L;
-  const an = analyze(vehicleTexture(id).source.resource);
-  const [hb, hc] = heightsOf(id, an.cabShare);
-  L = makeLayers(an, RESV, hb, hc);
-  LAYERS.set(id, L);
+  const src = vehicleTexture(id).source.resource;
+  if (carModel() === 'classic') {
+    const an = Classic.analyze(src);
+    const [hb, hc] = heightsOf(id, an.cabShare, true);
+    L = Classic.makeLayers(an, RESV, hb, hc);
+  } else {
+    const an = analyze(src);
+    const [hb, hc] = heightsOf(id, an.cabShare);
+    L = makeLayers(an, RESV, hb, hc);
+  }
+  LAYERS.set(key, L);
   return L;
 }
 /** 입체 층 그림 (조금씩 나눠 만들고 다 되면 cb) */
 export function requestVehicleLayers(id, cb) {
-  const L = LAYERS.get(id);
+  const L = LAYERS.get(carModel() + ':' + id);
   if (L) { cb(L); return; }
   schedule(() => cb(vehicleLayers(id)));
 }

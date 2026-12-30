@@ -266,6 +266,7 @@ function wheelTexture() {
  * 바닥은 안으로 둥글게 말리고, 허리가 가장 넓고, 어깨·창문·지붕으로 갈수록 좁아진다.
  */
 export function profile(L, z) {
+  if (L.classic) return null;                                              // 예전 네모 모양: 그대로 쌓기
   // 모서리를 '얼마나 깎을지'를 실제 길이로 정해서, 작은 차든 긴 버스든 같은 둥글기로
   const hb = Math.max(1, L.hb), bw = L.bw || 40, bl = L.bl || 120;
   let dw, dl;
@@ -320,7 +321,8 @@ export class Stack3D extends Container {
     const lowTop = L.hb * 0.45;
     for (let z = 0; z < L.hb; z += STEP) {
       const f = z / Math.max(1, L.hb);
-      this._add(z < lowTop ? L.low : L.mid, z, grey(sideShade(f)), profile(L, z));
+      if (L.classic) this._add(z < lowTop ? L.low : L.mid, z, grey(0.5 + 0.38 * f));
+      else this._add(z < lowTop ? L.low : L.mid, z, grey(sideShade(f)), profile(L, z));
     }
     // 동그란 바퀴 (옆면 앞에, 윗면 뒤에). 타이어 두께: 어두운 뒷면 몇 장 + 앞면
     this.wheels = [];
@@ -404,7 +406,7 @@ export function drawStack(ctx, topCanvas, L, cx, cy, angle, scale) {
   ctx.drawImage(topCanvas, -W * scale / 2, -H * scale / 2, W * scale, H * scale); ctx.restore();
   if (L.trk) for (let z = 0; z <= L.th; z += 0.5) put(L.trk.source.resource, z, 0.45 + 0.45 * z / L.th);
   const lowTop = L.hb * 0.45;
-  for (let z = 0; z < L.hb; z += 0.5) put(z < lowTop ? L.low.source.resource : L.mid.source.resource, z, sideShade(z / Math.max(1, L.hb)), profile(L, z));
+  for (let z = 0; z < L.hb; z += 0.5) put(z < lowTop ? L.low.source.resource : L.mid.source.resource, z, L.classic ? 0.5 + 0.38 * z / Math.max(1, L.hb) : sideShade(z / Math.max(1, L.hb)), profile(L, z));
   // 바퀴: 화면 아래를 향한 옆면의 바퀴만
   const cs = Math.cos(rot), sn = Math.sin(rot), wc = wheelCanvas();
   const list = [];

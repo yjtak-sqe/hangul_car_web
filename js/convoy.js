@@ -2,8 +2,9 @@
 // 탑뷰, 앞 = +y (vehicles.js 와 같은 방향). 칸마다 따로 그려서 곡선에서는 기차처럼 휘어진다.
 import { Container, Sprite, Texture } from 'pixi.js';
 import { bake } from './art.js';
-import { vehicleTexture, requestVehicleLayers, VEH_LEN, randomVehicles } from './vehicles.js';
+import { vehicleTexture, requestVehicleLayers, VEH_LEN, randomVehicles, carModel } from './vehicles.js';
 import { Stack3D, analyze, makeLayers, schedule } from './stack3d.js';
+import * as Classic from './stack3d_classic.js';
 import { getSetting } from './settings.js';
 import { roadPoint, roadLength } from './strokes.js';
 
@@ -183,18 +184,20 @@ function unitTex(kind, W, len, color, role, idx) {
 
 /** 긴 탈것 한 칸의 입체 층 그림 (텍스처마다 한 번, 나눠서 만듦) */
 function unitLayers(tex, kind, role, W, cb) {
-  if (tex._layers) { cb(tex._layers); return; }
+  const mk = carModel(), slot = '_layers_' + mk;
+  if (tex[slot]) { cb(tex[slot]); return; }
   schedule(() => {
-    if (!tex._layers) {
-      const an = analyze(tex.source.resource, true);
+    if (!tex[slot]) {
+      const classic = mk === 'classic';
+      const an = classic ? Classic.analyze(tex.source.resource, kind !== 'train' && kind !== 'freight') : analyze(tex.source.resource, true);
       const s = W / 40;
       let hb, hc;
       if (kind === 'bus' || ((kind === 'train' || kind === 'freight') && role !== 'head' && an.cabShare > 0.3)) { hb = 9; hc = 15; }
       else if (role === 'head' || role === 'solo') { hb = 10; hc = an.cabShare > 0.03 ? 9 : 0; }
       else { hb = kind === 'carrier' ? 8 : kind === 'freight' ? 10 : 15; hc = 0; }
-      tex._layers = makeLayers(an, 2, hb * s * 1.2, hc * s * 1.2);
+      tex[slot] = (classic ? Classic.makeLayers : makeLayers)(an, 2, hb * s * 1.2, hc * s * 1.2);
     }
-    cb(tex._layers);
+    cb(tex[slot]);
   });
 }
 

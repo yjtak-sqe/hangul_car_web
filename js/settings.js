@@ -51,6 +51,27 @@ defineSection({
   id: 'gfx', title: '그래픽', icon: '🚗', order: 8,
   items: [
     { key: 'gfx.3d', label: '자동차 입체로 보기', desc: '느린 기기에서 끊기면 꺼 보세요. 다음 화면부터 적용돼요.', default: true, type: 'toggle' },
+    {
+      // 자동차 모양 고르기: 바퀴 달린 둥근 차 / 예전 네모 차
+      type: 'custom', render(box) {
+        DEFAULTS['gfx.model'] ??= 'round';
+        const row = document.createElement('div'); row.className = 'pc-row';
+        const lab = document.createElement('label'); lab.textContent = '자동차 모양'; row.appendChild(lab);
+        const btns = document.createElement('div'); btns.className = 'pc-btns';
+        const els = [['🛞 바퀴 달린 둥근 차', 'round'], ['🧱 예전 네모 차', 'classic']].map(([t, v]) => {
+          const bt = document.createElement('button');
+          bt.className = 'pc-btn' + ((getSetting('gfx.model') === 'classic' ? 'classic' : 'round') === v ? ' on' : '');
+          bt.textContent = t;
+          bt.onclick = () => { setSetting('gfx.model', v); els.forEach(e => e.classList.remove('on')); bt.classList.add('on'); };
+          btns.appendChild(bt); return bt;
+        });
+        row.appendChild(btns);
+        const note = document.createElement('div'); note.className = 'pc-note';
+        note.textContent = '입체로 보기가 켜져 있을 때 적용돼요. 다음 화면부터 바뀌어요.';
+        row.appendChild(note);
+        box.appendChild(row);
+      },
+    },
   ],
 });
 
